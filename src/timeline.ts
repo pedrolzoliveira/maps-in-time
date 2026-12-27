@@ -29,12 +29,21 @@ export const formatYear = (year: number) => (year < 0 ? `${-year} BCE` : year < 
 export const formatRange = (from: number, to: number) =>
   from === to ? formatYear(from) : `${formatYear(from)} – ${formatYear(to)}`
 
-/** A year and, if one is selected, a place: "1800" or "1800@13.4,52.5". */
-export function formatAddress(year: number, place?: [number, number]): string {
+export interface Address {
+  year?: number
+  place?: [number, number]
+  state?: string
+}
+
+/** A year and, if one is selected, a state or a place: "1800", "1800:Qing Dynasty" or "1800@13.4,52.5". */
+export function formatAddress({ year, place, state }: Address & { year: number }): string {
+  if (state) return `${year}:${state}`
   return place ? `${year}@${place.map((value) => Number(value.toFixed(3))).join(',')}` : String(year)
 }
 
-export function parseAddress(address: string): { year?: number; place?: [number, number] } {
+export function parseAddress(address: string): Address {
+  const colon = address.indexOf(':')
+  if (colon !== -1) return { year: parseYear(address.slice(0, colon)), state: address.slice(colon + 1) || undefined }
   const [year, place = ''] = address.split('@')
   const [lng, lat, ...rest] = place.split(',').map((value) => (value.trim() ? Number(value) : NaN))
   const valid = !rest.length && Math.abs(lng) <= 180 && Math.abs(lat) <= 90

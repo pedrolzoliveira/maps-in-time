@@ -8,6 +8,8 @@ import { createPanel } from './panel.ts'
 import { atlas, type TerritoryTopology } from './territories.ts'
 import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR } from './timeline.ts'
 
+type Place = [number, number]
+
 const STEP_MS = 450
 const TICKS = [-3400, 1, 1000, 1500, 1800, 1900, LAST_YEAR]
 
@@ -29,8 +31,8 @@ async function load<T>(file: string): Promise<T> {
 async function start() {
   const borders = load<TerritoryTopology>('territories.topo.json')
   const disputes = await load<Disputes>('disputes.geo.json')
-  const [topology, map] = await Promise.all([borders, createMap('map', disputes, (place) => select(place))])
-  const { at, historyAt } = atlas(topology)
+  const [topology, map] = await Promise.all([borders, createMap('map', disputes, (place) => selectAt(place), (place) => selectPlace(place))])
+  const { at, historyAt, historyOf } = atlas(topology)
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
     [...topology.objects.territories.geometries, ...disputes.features].map(({ properties }) => properties),
@@ -61,24 +63,62 @@ async function start() {
     saveAddress()
   }
 
-  let selected: [number, number] | undefined
-  const saveAddress = () => history.replaceState(null, '', `#${formatAddress(shownYear, selected)}`)
-  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), () => select())
+  /** Either a place, or a state and the place where it was clicked, if it was. */
+  let selected: { state?: string; place?: Place } = {}
+  const saveAddress = () =>
+    history.replaceState(null, '', `#${encodeURI(formatAddress({ year: shownYear, ...selected }))}`)
+  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), () => clear())
 
-  const updatePanel = () => {
-    if (selected) panel.update(shownYear, disputeAt(disputes, selected, shownYear))
+  const holderOf = (place: Place) =>
+    historyAt(place).find(({ from, to }) => from <= shownYear && shownYear <= to)?.name
+
+  function updatePanel() {
+    const { state, place } = selected
+    if (!state && !place) return
+    const dispute = place && disputeAt(disputes, place, shownYear)
+    // A state's panel only mentions the dispute while that state holds the clicked place.
+    panel.update(shownYear, dispute && (!state || holderOf(place) === state) ? dispute : undefined)
   }
 
-  function select(place?: [number, number]) {
-    const periods = place ? historyAt(place) : []
-    selected = periods.length ? place : undefined
-    map.mark(selected)
-    if (selected) panel.open(periods)
-    else panel.close()
+  function clear() {
+    selected = {}
+    map.mark()
+    map.highlight()
+    panel.close()
+    saveAddress()
+  }
+
+  function selectPlace(place: Place) {
+    const periods = historyAt(place)
+    if (!periods.length) return clear()
+    selected = { place }
+    map.highlight()
+    map.mark(place)
+    panel.open(periods)
     updatePanel()
     saveAddress()
   }
-  window.addEventListener('keydown', ({ key }) => key === 'Escape' && select())
+
+  function selectState(state: string, place?: Place) {
+    const periods = historyOf(state)
+    if (!periods.length) return clear()
+    selected = { state, place }
+    const label = at(shownYear).labels.features.find(({ properties: { name } }) => name === state)
+    map.mark()
+    map.highlight(state, place ?? (label?.geometry.coordinates as Place | undefined))
+    panel.open(periods, { name: state, onPlace: place && (() => selectPlace(place)) })
+    updatePanel()
+    saveAddress()
+  }
+
+  function selectAt(place: Place) {
+    const state = holderOf(place)
+    if (state) selectState(state, place)
+    // Disputed land can have no state in the data, but it still has a story.
+    else if (disputeAt(disputes, place, shownYear)) selectPlace(place)
+    else clear()
+  }
+  window.addEventListener('keydown', ({ key }) => key === 'Escape' && clear())
   const step = (by: number) => show(years[Math.min(last, Math.max(0, drawn! + by))])
 
   slider.max = String(last)
@@ -107,10 +147,12 @@ async function start() {
   })
 
   function showAddress() {
-    const { year = START_YEAR, place } = parseAddress(decodeURIComponent(location.hash.slice(1)))
+    const { year = START_YEAR, place, state } = parseAddress(decodeURIComponent(location.hash.slice(1)))
     stop()
     show(year)
-    select(place)
+    if (state) selectState(state)
+    else if (place) selectPlace(place)
+    else clear()
   }
   window.addEventListener('hashchange', showAddress)
 

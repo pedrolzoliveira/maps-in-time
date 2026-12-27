@@ -67,6 +67,8 @@ export interface Atlas {
   at(year: number): Snapshot
   /** Everyone who held a place, in order. Empty where no state is ever recorded, such as at sea. */
   historyAt(place: Position): Period[]
+  /** The runs of years when a state is on the map, in order. Empty if the name is unknown. */
+  historyOf(name: string): Period[]
 }
 
 export function atlas(topology: TerritoryTopology): Atlas {
@@ -112,5 +114,10 @@ export function atlas(topology: TerritoryTopology): Atlas {
     }
   }
 
-  return { at, historyAt }
+  const historyOf = (name: string) =>
+    toPeriods(geometries.map(({ properties }) => properties).filter((territory) => territory.name === name)).filter(
+      (period) => period.name,
+    )
+
+  return { at, historyAt, historyOf }
 }
