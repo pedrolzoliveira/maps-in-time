@@ -10,6 +10,7 @@ import { isOnLand, unwrapLand } from './land.ts'
 import type { Disputes } from './disputes.ts'
 import { claimLabels, type Claims, listNames } from './claims.ts'
 import { type Occupied, statusOf } from './control.ts'
+import { NORTH, SOUTH } from './heat.ts'
 import { type Box, labelFor, type Snapshot } from './territories.ts'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -48,6 +49,29 @@ const MOST_NAMED = 12
 
 type Place = [number, number]
 
+/** What the map shows by its colors. */
+export type Coloring = 'borders' | 'population' | 'religions'
+
+/** Marks on the land that only make sense between the colors of the states. */
+const LAND_MARKS = ['disputes', 'occupied', 'occupied-borders', 'occupied-names', 'claims', 'claim-borders', 'claim-names']
+const NO_DATA = '#d5d2c9'
+
+/** Rows of colored squares, which repeat without a seam. */
+function mosaic(rows: string[][]): ImageData {
+  const square = 8
+  const canvas = document.createElement('canvas')
+  canvas.width = rows[0].length * square
+  canvas.height = rows.length * square
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
+  rows.forEach((colors, y) =>
+    colors.forEach((color, x) => {
+      context.fillStyle = color
+      context.fillRect(x * square, y * square, square, square)
+    }),
+  )
+  return context.getImageData(0, 0, canvas.width, canvas.height)
+}
+
 export interface WorldMap {
   draw(snapshot: Snapshot, year: number): void
   /** Marks a place, or removes the mark. */
@@ -67,6 +91,12 @@ export interface WorldMap {
   spotlight(names: string[]): void
   /** Marks where battles and other events happened, or removes the marks. */
   events(list?: WarEvent[]): void
+  /** Changes what the colors show. Under the pointer, a note about a territory follows its name. */
+  colorBy(coloring: Coloring, noteOf?: (index: number) => string | undefined): void
+  /** Shows a picture of where people lived. */
+  heat(url: string): void
+  /** Colors the states by their religions, in rows of squares. A single square fills the state. */
+  religions(squaresOf: (index: number) => string[][]): void
   /** Moves the map to show a box. */
   goTo(box: Box): void
 }
@@ -118,6 +148,7 @@ export async function createMap(
         land: { type: 'geojson', data: ground },
         borders: { type: 'geojson', data: EMPTY },
         labels: { type: 'geojson', data: EMPTY },
+        beliefs: { type: 'geojson', data: EMPTY },
         empires: { type: 'geojson', data: EMPTY },
         disputes: { type: 'geojson', data: disputes },
         claims: { type: 'geojson', data: claims },
@@ -131,6 +162,14 @@ export async function createMap(
         { id: 'sea', type: 'background', paint: { 'background-color': '#dbe4e6' } },
         { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#f1eee4' } },
         { id: 'territories', type: 'fill', source: 'borders', paint: { 'fill-color': ['get', 'color'] } },
+        { id: 'beliefs', type: 'fill', source: 'beliefs', filter: ['!', ['has', 'pattern']], paint: { 'fill-color': ['get', 'color'] } },
+        {
+          id: 'mixed-beliefs',
+          type: 'fill',
+          source: 'beliefs',
+          filter: ['has', 'pattern'],
+          paint: { 'fill-pattern': ['image', ['get', 'pattern']] },
+        },
         {
           id: 'borders',
           type: 'line',
@@ -272,19 +311,21 @@ export async function createMap(
 
   // Small territories have no room for a name, so pointing at one shows it.
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 })
+  let noteAbout: ((index: number) => string | undefined) | undefined
   const showName = (event: maplibregl.MapMouseEvent) => {
     const happened = eventAt(event.point)
     map.getCanvas().style.cursor = happened ? 'pointer' : ''
     if (happened) return popup.setLngLat(event.lngLat).setText(happened.title).addTo(map)
     const under = map.queryRenderedFeatures(event.point, { layers: ['territories', 'disputes', 'occupied', 'claims'] })
-    const { name, whole } = under.find(({ layer }) => layer.id === 'territories')?.properties ?? {}
+    const { name, whole, index } = under.find(({ layer }) => layer.id === 'territories')?.properties ?? {}
+    const note = index === undefined ? undefined : noteAbout?.(index)
     const territory = name === whole ? name : `${name} (${whole})`
     const dispute = under.find(({ layer }) => layer.id === 'disputes')?.properties.name
     const occupation = under.find(({ layer }) => layer.id === 'occupied')?.properties as Occupied['features'][0]['properties'] | undefined
     const holder = occupation ? `${occupation.name}, ${statusOf(occupation)}` : territory
     const claimed = under.filter(({ layer }) => layer.id === 'claims').map(({ properties }) => properties)
     const claim = claimed.length > 0 && `${claimed[0].name}, claimed by ${listNames(claimed.map(({ claimedBy }) => claimedBy))}`
-    const text = [holder, dispute && `${dispute}, disputed`, claim].filter(Boolean).join(' · ')
+    const text = [holder, dispute && `${dispute}, disputed`, claim, note].filter(Boolean).join(' · ')
     if (text) popup.setLngLat(event.lngLat).setText(text).addTo(map)
     else popup.remove()
   }
@@ -378,11 +419,24 @@ export async function createMap(
   const isOneOf = (names: string[], property: 'name' | 'whole' | 'holder' | 'claimedBy'): maplibregl.ExpressionSpecification =>
     ['in', ['get', property], ['literal', names]]
 
+  let coloring: Coloring = 'borders'
+  let faded: { names?: string[]; fills: number; labels: number; claimants: string[] } = { fills: 1, labels: 1, claimants: [] }
+
   /** Fades every state that is not in the list, or none without a list. */
   function fade(names: string[] | undefined, fills: number, labels: number, claimants: string[] = []) {
+    faded = { names, fills, labels, claimants }
+    paint()
+  }
+
+  function paint() {
+    const { names, fills, labels, claimants } = faded
     const others = (opacity: number, by: 'name' | 'holder' = 'name'): maplibregl.ExpressionSpecification | number =>
       names ? ['case', ['any', isOneOf(names, by), isOneOf(names, 'whole')], 1, opacity] : 1
-    map.setPaintProperty('territories', 'fill-opacity', others(fills))
+    // The picture of the population shows through the states, which still take the pointer.
+    map.setPaintProperty('territories', 'fill-opacity', coloring === 'population' ? 0 : others(fills))
+    map.setPaintProperty('territories', 'fill-color', coloring === 'religions' ? NO_DATA : ['get', 'color'])
+    map.setPaintProperty('borders', 'line-color', coloring === 'population' ? 'rgba(43, 47, 51, 0.45)' : '#fbfaf5')
+    for (const layer of ['beliefs', 'mixed-beliefs']) map.setPaintProperty(layer, 'fill-opacity', others(fills))
     map.setPaintProperty('names', 'text-opacity', others(labels))
     const claimed: maplibregl.ExpressionSpecification | number = names ? ['case', isOneOf(claimants, 'claimedBy'), 1, fills / 2] : 1
     map.setPaintProperty('claims', 'fill-opacity', claimed)
@@ -392,6 +446,9 @@ export async function createMap(
     map.setPaintProperty('occupied-names', 'text-opacity', others(labels, 'holder'))
   }
 
+  let shown: Snapshot['borders'] = EMPTY
+  let picture: string | undefined
+
   return {
     isLand: (place) => isOnLand(ground, place),
     occupy(occupied) {
@@ -400,6 +457,7 @@ export async function createMap(
     },
     draw({ borders, labels, empires }, year) {
       popup.remove()
+      shown = borders
       for (const layer of ['disputes', 'occupied', 'occupied-borders', 'occupied-names', 'claims', 'claim-borders'])
         map.setFilter(layer, ['all', ['<=', ['get', 'from'], year], ['>=', ['get', 'to'], year]])
       source('claimLabels').setData({ type: 'FeatureCollection', features: claimLabels(claims, year) })
@@ -438,6 +496,37 @@ export async function createMap(
         features: list.flatMap(({ title, place, fame }, index) =>
           place ? [{ type: 'Feature' as const, properties: { title, fame, index, named: fame >= least }, geometry: { type: 'Point' as const, coordinates: place } }] : [],
         ),
+      })
+    },
+    colorBy(next, noteOf) {
+      coloring = next
+      noteAbout = noteOf
+      const show = (layers: string[], when: boolean) => {
+        for (const layer of layers) if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', when ? 'visible' : 'none')
+      }
+      show(LAND_MARKS, next === 'borders')
+      show(['heat'], next === 'population')
+      show(['beliefs', 'mixed-beliefs'], next === 'religions')
+      paint()
+    },
+    heat(url) {
+      if (url === picture) return
+      picture = url
+      const known = map.getSource('heat') as maplibregl.ImageSource | undefined
+      if (known) return void known.updateImage({ url })
+      map.addSource('heat', { type: 'image', url, coordinates: [[-180, NORTH], [180, NORTH], [180, SOUTH], [-180, SOUTH]] })
+      map.addLayer({ id: 'heat', type: 'raster', source: 'heat', paint: { 'raster-fade-duration': 0 } }, 'territories')
+    },
+    religions(squaresOf) {
+      source('beliefs').setData({
+        type: 'FeatureCollection',
+        features: shown.features.flatMap(({ geometry, properties: { name, whole, index } }) => {
+          const rows = squaresOf(index)
+          if (!rows.length) return []
+          const pattern = rows[0].length > 1 ? `mosaic ${rows.join(';')}` : undefined
+          if (pattern && !map.hasImage(pattern)) map.addImage(pattern, mosaic(rows), { pixelRatio: 2 })
+          return [{ type: 'Feature' as const, geometry, properties: { name, whole, color: rows[0][0], ...(pattern && { pattern }) } }]
+        }),
       })
     },
     goTo(box) {

@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "data:prepare": "node scripts/data/prepare.ts",
     "data:population": "node scripts/data/population.ts",
+    "data:heat": "node scripts/data/heat.ts",
     "data:religions": "NODE_USE_ENV_PROXY=1 node scripts/data/religions.ts",
     "data:succession": "NODE_USE_ENV_PROXY=1 node scripts/data/succession.ts",
     "data:wars": "NODE_USE_ENV_PROXY=1 node scripts/data/wars.ts",

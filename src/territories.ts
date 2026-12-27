@@ -12,7 +12,7 @@ type TerritoryShape = (TopoPolygon<State> | TopoMultiPolygon<State>) & { propert
 export type TerritoryTopology = Topology<{ territories: { type: 'GeometryCollection'; geometries: TerritoryShape[] } }>
 
 /** `whole` is the empire a state was part of, or otherwise the state itself. */
-type Border = Feature<Polygon | MultiPolygon, { name: string; whole: string; inEmpire: boolean; color: string }>
+type Border = Feature<Polygon | MultiPolygon, { name: string; whole: string; inEmpire: boolean; color: string; index: number }>
 type Label = Feature<Point, { name: string; whole: string; size: number }>
 type Outline = Feature<Polygon | MultiPolygon, { whole: string }>
 
@@ -162,6 +162,7 @@ export function atlas(topology: TerritoryTopology): Atlas {
           whole: wholeOf(properties),
           inEmpire: Boolean(properties.empire),
           color: PALETTE[properties.color!],
+          index,
         },
         geometry,
       }

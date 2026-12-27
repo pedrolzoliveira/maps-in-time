@@ -3,6 +3,7 @@ import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
 import './style.css'
 import { SATELLITES } from '../data/control.ts'
+import type { Group } from '../data/religions.ts'
 import type { War, WarEvent, WarEvents } from '../scripts/data/warlist.ts'
 import type { SuccessionData } from '../scripts/data/wikidata.ts'
 import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, type OccupiedTopology, satelliteIn, satellitesOf } from './control.ts'
@@ -14,10 +15,12 @@ import { NO_STATE } from './history.ts'
 import { createLandList } from './landlist.ts'
 import { boxOf, claimedLands, disputedLands, occupiedLands, placeIn } from './lands.ts'
 import { createLineages, type Lineage } from './lineage.ts'
-import { createMap } from './map.ts'
+import { createColoring, isColoring } from './coloring.ts'
+import { closestYear } from './heat.ts'
+import { type Coloring, createMap } from './map.ts'
 import { createPanel } from './panel.ts'
-import { countPeople, type Population } from './population.ts'
-import { type Religions, religionsIn } from './religions.ts'
+import { countPeople, formatPeople, type Population } from './population.ts'
+import { colorOf as religionColor, describeReligion, groupsOf, type Religions, religionsIn, toSquares } from './religions.ts'
 import { closestEntry, createSearch, type Entry, toEntries } from './search.ts'
 import { createSearchBox, type Suggestion } from './searchbox.ts'
 import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
@@ -59,7 +62,7 @@ async function start() {
   // The map takes clicks as soon as it is there, which can be before the borders have loaded.
   let ready = false
   const borders = load<TerritoryTopology>('territories.topo.json')
-  const [disputes, claims, outlines, successions, wars, population, religions] = await Promise.all([
+  const [disputes, claims, outlines, successions, wars, population, religions, heatYears] = await Promise.all([
     load<Disputes>('disputes.geo.json'),
     load<ClaimTopology>('claims.topo.json').then(decodeClaims),
     load<OccupiedTopology>('occupied.topo.json').then(decodeOccupied),
@@ -67,6 +70,7 @@ async function start() {
     load<War[]>('wars.json'),
     load<Population>('population.json'),
     load<Religions>('religions.json'),
+    load<number[]>('heat.json'),
   ])
   const [data, map] = await Promise.all([
     borders,
@@ -140,6 +144,7 @@ async function start() {
     landList.update(year)
     if (war) map.events(eventsIn(isAt(year)(war.war) ? war.events : [], year))
     warPanel.update(year)
+    updateColors()
     updatePanel()
     saveAddress()
   }
@@ -163,7 +168,11 @@ async function start() {
     tree.close()
   }
   const saveAddress = () =>
-    history.replaceState(null, '', `#${encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))}`)
+    history.replaceState(
+      null,
+      '',
+      `${location.pathname}${coloring === 'borders' ? '' : `?show=${coloring}`}#${encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))}`,
+    )
   const panel = createPanel(element('panel'), (year) => (stop(), show(year)), (name) => selectState(name, selected.place), () => dismiss())
 
   /** The territory at a place in the chosen year. If two states share it, the one with the given name. */
@@ -175,9 +184,56 @@ async function start() {
   /** What is known about the people of a state or empire. An empire's religions are those of the state it is named after. */
   function peopleOf(name: string | undefined) {
     const lands = name ? landsOf(name, shownYear).map((index) => territories[index]) : []
-    // In some years the data only has the parts of an empire, so its other years say which item it is.
-    const own = [...lands, ...(lands.length ? territories : [])].find((territory) => territory.name === name && territory.wikidata)
-    return { count: countPeople(population, lands, shownYear), religions: religionsIn(religions, own?.wikidata, shownYear) }
+    // In some years the data only has the parts of an empire, so its other years say which article it is.
+    const own = [...lands, ...(lands.length ? territories : [])].find((territory) => territory.name === name && (territory.wiki || territory.wikidata))
+    return { count: countPeople(population, lands, shownYear), beliefs: religionsIn(religions, own, shownYear) }
+  }
+
+  let coloring: Coloring = 'borders'
+  const switcher = createColoring(element('coloring'), PHONE.matches, (next) => {
+    colorBy(next)
+    saveAddress()
+  })
+
+  function colorBy(next: Coloring) {
+    coloring = next
+    switcher.choose(next)
+    map.colorBy(next, (index) => {
+      if (next === 'borders') return
+      if (next === 'population') {
+        const count = countPeople(population, [territories[index]], shownYear)
+        return count && `${formatPeople(count.people)} people`
+      }
+      return religionsIn(religions, territories[index], shownYear)?.items.map(describeReligion).join(', ') ?? 'no data on religions'
+    })
+    // The key and the list are about stripes and dots that these colors leave no room for.
+    if (next !== 'borders') landList.close()
+    element('corner').hidden = next !== 'borders'
+    updateColors()
+  }
+
+  /** Redraws the colors that change with the year, besides those of the borders. */
+  function updateColors() {
+    if (coloring === 'population') {
+      const year = closestYear(heatYears, shownYear)
+      const pictureOf = (other: number) => `${import.meta.env.BASE_URL}data/heat/${other}.png`
+      map.heat(new URL(pictureOf(year), location.href).href)
+      // The next picture is ready by the time that playing gets there.
+      const following = heatYears[heatYears.indexOf(year) + 1]
+      if (following) new Image().src = pictureOf(following)
+      switcher.population(year)
+    }
+    if (coloring === 'religions') {
+      const shown = new Set<Group>()
+      let hasSeveral = false
+      map.religions((index) => {
+        const parts = groupsOf(religionsIn(religions, territories[index], shownYear))
+        for (const { group } of parts) shown.add(group)
+        hasSeveral ||= parts.length > 1
+        return toSquares(parts).map((row) => row.map(religionColor))
+      })
+      switcher.religions(shown, hasSeveral)
+    }
   }
 
   function updatePanel() {
@@ -503,7 +559,10 @@ async function start() {
   form.hidden = false
   element('search').hidden = false
   element('keys').hidden = false
+  element('coloring').hidden = false
   ready = true
+  const linked = new URLSearchParams(location.search).get('show')
+  if (isColoring(linked)) colorBy(linked)
   showAddress()
   status.hidden = true
 }

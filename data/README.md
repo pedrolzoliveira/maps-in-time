@@ -146,17 +146,30 @@ curl -L -o data/raw/population.nc "https://zenodo.org/api/records/23208896/files
 npm run data:population
 ```
 
+`npm run data:heat` makes the heat map from the same file, one picture in `public/data/heat/` for each year that HYDE has, or every
+10 years after 1700. The site loads only the picture closest to the chosen year. It has to be made again only when HYDE or
+the colors in `src/heat.ts` change.
+
 The file is 660 MB, an unchanged copy of HYDE's that [the authors of pastclim](https://zenodo.org/records/23208896) keep.
 
 ## Religions
 
-`public/data/religions.json` holds the religions of each state from [Wikidata](https://www.wikidata.org) (CC0), from the properties
-"religion or worldview" and "official religion". `npm run data:religions` reads them again.
+`public/data/religions.json` holds the religions of each state. `npm run data:religions` reads them again, in this order:
 
-- About a third of the states have any. The best place to add one is Wikidata.
-- Both properties are shown as one list, because "official religion" is often used for religions that were only common.
-- Most have no years, so a list can mix religions from different times. `data/religions.ts` says about when each religion began, to hide it
-  before that, and lists what is left out or renamed and why.
+1. The religion field of the infobox in the state's [Wikipedia](https://en.wikipedia.org) article, with percentages where it has them.
+2. [Wikidata](https://www.wikidata.org) (CC0), "religion or worldview" and "official religion", where the article has none.
+
+`ADDED` in `data/religions.ts` comes before both. It is written by hand for large states that the sources leave out or get wrong, and
+each entry names the Wikipedia article that it is from.
+
+- The file also says which group and color each religion belongs to and about when it began, to hide it before that.
+- Few lists of past states have percentages. The map then gives every religion as many squares, even if one was far larger.
+- Religions called a minority, or under 5%, are in the panel but not on the map. Judaism counts as a minority wherever a list has no
+  percentages, except in the states in `JEWISH_STATES`.
+- Percentages of a country of today are used from 1960 on, with the year they are about. They don't change along the way.
+- A list is about the whole life of a state, so it can mix religions from different times.
+- An empire's parts each have their own list. Where a part has none, it is gray.
+- The World Religion Project (Correlates of War) has percentages since 1945, but its terms don't allow sharing the data.
 
 ## Wars
 

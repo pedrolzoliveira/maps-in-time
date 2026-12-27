@@ -10,9 +10,11 @@ import type { Period } from './history.ts'
 import { createLineageView, formatShare } from './lineageview.ts'
 import { createPreview } from './preview.ts'
 import type { Lineage } from './lineage.ts'
+import { type Beliefs, describeReligion } from './religions.ts'
 import { type Count, formatPeople } from './population.ts'
 import type { Part } from './territories.ts'
 import { formatRange, formatYear, type View } from './timeline.ts'
+import { wikipediaUrl } from './wikipedia.ts'
 
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
 
@@ -140,12 +142,12 @@ export interface StateView {
 /** What is known about the people of a state in one year. */
 export interface People {
   count?: Count
-  religions: string[]
+  beliefs?: Beliefs
 }
 
 /** How many people lived there and what they believed in, with where that comes from. Nothing where neither is known. */
-function describePeople({ count, religions }: People, year: number): HTMLElement[] {
-  if (!count && !religions.length) return []
+function describePeople({ count, beliefs }: People, year: number): HTMLElement[] {
+  if (!count && !beliefs) return []
   const facts = create('dl', 'people')
   const source = create('p', 'tip')
   if (count) {
@@ -153,9 +155,12 @@ function describePeople({ count, religions }: People, year: number): HTMLElement
     facts.append(create('dt', '', 'Population'), create('dd', '', `${formatPeople(count.people)}${share}`))
     source.append(`Rough estimate${count.year === year ? '' : ` for ${formatYear(count.year)}`} from `, externalLink('HYDE 3.3', HYDE), ' (CC BY 4.0). ')
   }
-  if (religions.length) {
-    facts.append(create('dt', '', religions.length > 1 ? 'Religions' : 'Religion'), create('dd', '', religions.join(', ')))
-    source.append('Religions from ', externalLink('Wikidata', 'https://www.wikidata.org/'), ', from A to Z, may be incomplete.')
+  if (beliefs) {
+    const { items, page, wikidata } = beliefs
+    facts.append(create('dt', '', items.length > 1 ? 'Religions' : 'Religion'), create('dd', '', items.map(describeReligion).join(', ')))
+    const origin = page ? externalLink(`Wikipedia: ${page}`, wikipediaUrl(page)) : externalLink('Wikidata', `https://www.wikidata.org/wiki/${wikidata}`)
+    const about = beliefs.year && beliefs.year !== year ? ` for ${beliefs.year}` : ''
+    source.append(`Religions${about} from `, origin, '. Some may be missing.')
   }
   return [facts, source]
 }
