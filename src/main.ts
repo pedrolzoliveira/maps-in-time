@@ -8,6 +8,8 @@ import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, type Occupi
 import { type Disputes, disputeAt } from './disputes.ts'
 import { belongsTo, wholeOf } from './empires.ts'
 import { areaOf } from './geometry.ts'
+import { createLandList } from './landlist.ts'
+import { boxOf, disputedLands, occupiedLands, placeIn } from './lands.ts'
 import { createLineages, type Lineage } from './lineage.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
@@ -21,6 +23,7 @@ import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAd
 type Place = [number, number]
 
 const STEP_MS = 450
+const PHONE = window.matchMedia('(max-width: 700px)')
 const TICKS = [-3400, 1, 1000, 1500, 1800, 1900, LAST_YEAR]
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -100,8 +103,12 @@ async function start() {
     previous.disabled = index === 0
     next.disabled = index === last
     const isNow = ({ properties: { from, to } }: { properties: { from: number; to: number } }) => from <= year && year <= to
-    element('disputed-key').hidden = !disputes.features.some(isNow)
-    element('occupied-key').hidden = !occupied.features.some(isNow)
+    const hasDisputed = disputes.features.some(isNow)
+    const hasOccupied = occupied.features.some(isNow)
+    element('disputed-key').hidden = !hasDisputed
+    element('occupied-key').hidden = !hasOccupied
+    element('no-key').hidden = hasDisputed || hasOccupied
+    landList.update(year)
     updatePanel()
     saveAddress()
   }
@@ -165,10 +172,16 @@ async function start() {
     saveAddress()
   }
 
+  /** On a phone the list and the panel share the same spot. */
+  function makeRoom() {
+    if (PHONE.matches) landList.close()
+  }
+
   function selectPlace(place: Place, name?: string) {
     const periods = historyAt(place, name)
     if (!periods.length) return clear()
     selected = { place }
+    makeRoom()
     unfollow()
     map.highlight()
     map.mark(place)
@@ -181,6 +194,7 @@ async function start() {
     const periods = historyOf(state)
     if (!periods.length) return clear()
     selected = { state, place, view }
+    makeRoom()
     unfollow()
     const lineage = view && view !== 'succession' ? lineageOf(state, shownYear) : undefined
     const successor = view === 'succession' ? succession.stateOf(closestEntry(entries, state, shownYear)!) : undefined
@@ -223,7 +237,29 @@ async function start() {
     else if (disputeAt(disputes, place, shownYear)) selectPlace(place)
     else clear()
   }
-  window.addEventListener('keydown', ({ key }) => key === 'Escape' && clear())
+  window.addEventListener('keydown', ({ key }) => {
+    if (key !== 'Escape') return
+    // The first Escape closes the panel, and the next one closes the list.
+    if (selected.state || selected.place) clear()
+    else landList.close()
+  })
+
+  const firstYear = ({ features }: { features: { properties: { from: number } }[] }) =>
+    Math.min(...features.map(({ properties }) => properties.from))
+  const landList = createLandList(
+    element('lands'),
+    element<HTMLButtonElement>('keys'),
+    (year) => [
+      { title: 'Occupied land', lands: occupiedLands(occupied, year) },
+      { title: 'Disputed territory', lands: disputedLands(disputes, year) },
+    ],
+    `This list is not complete. So far it covers occupations since ${firstYear(occupied)} and ${disputes.features.length} disputes since ${firstYear(disputes)}.`,
+    (land) => {
+      stop()
+      selectPlace(placeIn(land))
+      map.goTo(boxOf(land))
+    },
+  )
 
   /** Stays in the chosen year if the state existed then, and otherwise goes to its first year. */
   function goToEntry({ name, territories: indices }: Entry) {
@@ -286,6 +322,7 @@ async function start() {
   // Shown first, because it takes room from the panel, which scrolls its list to the chosen year.
   form.hidden = false
   element('search').hidden = false
+  element('keys').hidden = false
   ready = true
   showAddress()
   status.hidden = true
