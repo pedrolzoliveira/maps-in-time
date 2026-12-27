@@ -89,6 +89,9 @@ Since 1900, land that a country held but that was not its own is striped, such a
 1945. Clicking it shows whose land it was, the dates and the sources. Selecting a country such as the Soviet Union puts a dashed line
 around its satellite states. Both lists are written by hand in `data/control.ts`.
 
+The list at the bottom left of the map has the occupied, claimed and disputed lands in
+the chosen year. Clicking one goes to it.
+
 ---
 
 ## Run it on your computer
