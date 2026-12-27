@@ -51,10 +51,14 @@ The switch at the top right changes what the colors on the map mean. It follows 
 `?show=religions` in the address opens the site that way.
 
 * **Borders:** a color for each state
-* **Population:** a heat map of how many people lived in each place, with the borders on top
+* **Population:** a heat map of how many people lived in each place, with the borders on top. The card says how many lived in the whole
+  world that year, and what other researchers estimate
 * **Religions:** a color for each group of religions. Where a state has several, it is covered in squares. If the shares are
   known, each religion has its share of the squares. Otherwise all have the same number, which says nothing about their size.
   Gray means that there is no data
+
+Clicking land without a state counts the people around it, within 100 to 1,000 km. In the population view, so does a right click or a long press
+on any land.
 
 Selecting a state also shows about how many people lived inside its borders, their share of the world, and its religions. These are
 rough estimates, more so the further back they go. [data/README.md](data/README.md) explains how they are made.

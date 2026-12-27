@@ -1,3 +1,4 @@
+import { WORLD_ESTIMATES } from '../data/world.ts'
 import type { State } from './empires.ts'
 
 /** How many people lived inside the borders on the map, estimated for some years. */
@@ -19,7 +20,7 @@ export interface Count {
 }
 
 /** Reads a year between two estimates, as steady growth. */
-function between(years: number[], counts: number[], first: number, year: number): number {
+export function between(years: number[], counts: number[], first: number, year: number): number {
   const after = years.findIndex((known, step) => step >= first && known >= year)
   if (after === -1) return counts[years.length - 1 - first]
   const later = counts[after - first]
@@ -41,6 +42,20 @@ export function countPeople({ years, world, people }: Population, territories: S
   if (total < 1) return
   return { people: total, share: total / between(years, world, 0, year), year: Math.min(year, years.at(-1)!) }
 }
+
+/** How many people lived in the whole world, estimated. */
+export const countWorld = ({ years, world }: Population, year: number) => between(years, world, 0, year)
+
+/** The lowest and highest that others estimate for the whole world. Nothing after 1950, when they start to agree. */
+export function otherEstimates(year: number): [lowest: number, highest: number] | undefined {
+  const years = WORLD_ESTIMATES.map(([known]) => known)
+  if (year > years.at(-1)!) return
+  const [lowest, highest] = [1, 2].map((column) => between(years, WORLD_ESTIMATES.map((row) => row[column] * 1e6), 0, year))
+  return [lowest, highest]
+}
+
+/** Until this year there were hardly any counts of people, and estimates differ the most. */
+export const VERY_ROUGH_UNTIL = 1700
 
 /** The estimates are rough, so they are told in two digits, such as "About 21 million". */
 export function formatPeople(people: number): string {

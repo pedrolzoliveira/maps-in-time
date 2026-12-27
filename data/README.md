@@ -150,6 +150,13 @@ npm run data:population
 10 years after 1700. The site loads only the picture closest to the chosen year. It has to be made again only when HYDE or
 the colors in `src/heat.ts` change.
 
+It also writes `public/data/people/`, the same people in cells of half a degree, to count those around a place. Each cell is one byte, where every step is
+about 8% more people. Counts come within a few percent of the full grid, except for very small islands.
+
+`data/world.ts` has the lowest and highest estimates of the world's population that the
+[US Census Bureau](https://www.census.gov/data/tables/time-series/demo/international-programs/historical-est-worldpop.html) collected, up to 1950.
+Before 1000 BCE they are about half of HYDE's or less, so the map shows both.
+
 The file is 660 MB, an unchanged copy of HYDE's that [the authors of pastclim](https://zenodo.org/records/23208896) keep.
 
 ## Religions

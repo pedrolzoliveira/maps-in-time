@@ -164,6 +164,8 @@ body {
 #coloring strong { display: block; margin-top: 0.4rem; }
 #coloring p { margin: 0.4rem 0 0; font-size: 0.875rem; color: #5d5f5c; }
 #coloring a { color: inherit; }
+#coloring .world { display: inline-flex; flex-direction: column; vertical-align: top; }
+#coloring .world strong { margin: 0; }
 .ramp { height: 0.75rem; margin-top: 0.3rem; border-radius: 2px; }
 .ramp-ticks { position: relative; height: 1.2rem; font-size: 0.875rem; }
 .ramp-ticks span { position: absolute; transform: translateX(-50%); }
@@ -289,6 +291,13 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 .people dt { color: #5d5f5c; }
 .people dd { margin: 0; }
 #panel .people + .tip { margin: 0.25rem 0 0; font-size: 0.8125rem; }
+
+.around { flex: none; margin-top: 0.75rem; }
+#panel .around p { margin: 0.15rem 0 0; }
+#panel .around .tip { font-size: 0.8125rem; }
+.reaches { display: flex; gap: 0.35rem; margin: 0.4rem 0; }
+#panel .reaches button { flex: 1; height: 2.25rem; padding: 0; border: 1px solid var(--line); font-size: 0.9375rem; }
+#panel .reaches [aria-pressed='true'] { background: var(--accent); color: var(--paper); }
 
 .summary, .preview { flex: none; }
 .preview { display: flow-root; margin-top: 0.75rem; }

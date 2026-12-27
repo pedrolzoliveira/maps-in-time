@@ -16,10 +16,11 @@ import { createLandList } from './landlist.ts'
 import { boxOf, claimedLands, disputedLands, occupiedLands, placeIn } from './lands.ts'
 import { createLineages, type Lineage } from './lineage.ts'
 import { createColoring, isColoring } from './coloring.ts'
+import { countAround, REACHES, unpack } from './around.ts'
 import { closestYear } from './heat.ts'
 import { type Coloring, createMap } from './map.ts'
 import { createPanel } from './panel.ts'
-import { countPeople, formatPeople, type Population } from './population.ts'
+import { between, countPeople, countWorld, formatPeople, type Population } from './population.ts'
 import { colorOf as religionColor, describeReligion, groupsOf, type Religions, religionsIn, toSquares } from './religions.ts'
 import { closestEntry, createSearch, type Entry, toEntries } from './search.ts'
 import { createSearchBox, type Suggestion } from './searchbox.ts'
@@ -173,7 +174,50 @@ async function start() {
       '',
       `${location.pathname}${coloring === 'borders' ? '' : `?show=${coloring}`}#${encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))}`,
     )
-  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), (name) => selectState(name, selected.place), () => dismiss())
+  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), (name) => selectState(name, selected.place), () => dismiss(), (next) => {
+    reach = next
+    updateAround()
+  })
+
+  let reach = REACHES[2]
+  const cells = new Map<number, Promise<Uint8Array>>()
+  /** Loads where people lived in one of the years of the heat map. */
+  function loadCells(year: number) {
+    const known = cells.get(year)
+    if (known) return known
+    const loading = fetch(`${import.meta.env.BASE_URL}data/people/${year}.bin`).then(async (response) => {
+      if (!response.ok) throw new Error(`The people of ${year} failed to load: ${response.status}`)
+      return unpack(await response.arrayBuffer())
+    })
+    cells.set(year, loading)
+    // Selecting a place again tries again.
+    loading.catch(() => cells.delete(year))
+    return loading
+  }
+
+  let latestCount: symbol | undefined
+  /** Counts the people around the selected place, where no state's own number tells it or the map shows where people lived. */
+  async function updateAround() {
+    const { place, state } = selected
+    const count = (latestCount = Symbol())
+    if (!place || state || (coloring !== 'population' && holderOf(place))) {
+      map.circle()
+      return panel.around()
+    }
+    const [year, distance] = [shownYear, reach]
+    map.circle(place, distance)
+    // The number stays until the next one is there, so that it doesn't flicker while the map plays.
+    if (!cells.has(closestYear(heatYears, year))) panel.around({ reach: distance })
+    const after = Math.max(0, heatYears.findIndex((known) => known >= year))
+    const around = heatYears.at(-1)! <= year ? [heatYears.at(-1)!] : heatYears[after] === year ? [year] : heatYears.slice(after - 1, after + 1)
+    try {
+      const counts = (await Promise.all(around.map(loadCells))).map((people) => countAround(people, place, distance))
+      if (count === latestCount) panel.around({ reach: distance, people: between(around, counts, 0, year) })
+    } catch (error) {
+      console.error(error)
+      if (count === latestCount) panel.around({ reach: distance, failed: true })
+    }
+  }
 
   /** The territory at a place in the chosen year. If two states share it, the one with the given name. */
   const holderOf = (place: Place, name?: string) =>
@@ -192,6 +236,7 @@ async function start() {
   let coloring: Coloring = 'borders'
   const switcher = createColoring(element('coloring'), PHONE.matches, (next) => {
     colorBy(next)
+    updateAround()
     saveAddress()
   })
 
@@ -221,7 +266,9 @@ async function start() {
       // The next picture is ready by the time that playing gets there.
       const following = heatYears[heatYears.indexOf(year) + 1]
       if (following) new Image().src = pictureOf(following)
-      switcher.population(year)
+      // The estimates end before today, so the last one keeps its own year.
+      const counted = Math.min(shownYear, population.years.at(-1)!)
+      switcher.population(counted, countWorld(population, counted), year)
     }
     if (coloring === 'religions') {
       const shown = new Set<Group>()
@@ -238,7 +285,10 @@ async function start() {
 
   function updatePanel() {
     const { state, place } = selected
-    if (!state && !place) return spotlightWar()
+    if (!state && !place) {
+      updateAround()
+      return spotlightWar()
+    }
     if (followed) map.spotlight(followed.holders(shownYear).map(({ name }) => name))
     const dispute = place && disputeAt(disputes, place, shownYear)
     const occupation = place && occupationAt(occupied, place, shownYear)
@@ -263,6 +313,7 @@ async function start() {
       parts: state ? partsOf(state, shownYear) : [],
       clicked: holder?.name,
     })
+    updateAround()
   }
 
   function clear() {

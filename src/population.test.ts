@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { countPeople, formatPeople, type Population } from './population.ts'
+import { countPeople, countWorld, formatPeople, otherEstimates, type Population } from './population.ts'
 import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
 
 const load = (file: string) => JSON.parse(readFileSync(`public/data/${file}`, 'utf8'))
@@ -52,4 +52,14 @@ test('writes a rough number', () => {
   assert.equal(formatPeople(46_300), 'About 46,000')
   assert.equal(formatPeople(999_999), 'About 1 million')
   assert.equal(formatPeople(400), 'Fewer than 1,000')
+})
+
+test('tells how many people lived in the world, and what others estimate', () => {
+  const millions = (people: number) => Math.round(people / 1e6)
+  assert.equal(millions(countWorld(population, 2026)), 7860)
+  assert.equal(millions(countWorld(population, -3400)), 37)
+  assert.deepEqual(otherEstimates(1)!.map(millions), [170, 400])
+  // Between 7 million in 4000 BCE and 14 million in 3000 BCE.
+  assert.deepEqual(otherEstimates(-3400)!.map(millions), [11, 11])
+  assert.equal(otherEstimates(1951), undefined)
 })

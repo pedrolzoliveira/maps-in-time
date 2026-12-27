@@ -10,6 +10,7 @@ import { isOnLand, unwrapLand } from './land.ts'
 import type { Disputes } from './disputes.ts'
 import { claimLabels, type Claims, listNames } from './claims.ts'
 import { type Occupied, statusOf } from './control.ts'
+import { circleAround } from './around.ts'
 import { NORTH, SOUTH } from './heat.ts'
 import { type Box, labelFor, type Snapshot } from './territories.ts'
 
@@ -87,6 +88,8 @@ export interface WorldMap {
   highlight(names?: string[], place?: Place, satellites?: string[], claimants?: string[]): void
   /** Outlines a piece of land, or removes the outline. */
   outline(land?: Polygon | MultiPolygon): void
+  /** Draws a circle around everything within a distance of a place, in km, or removes it. */
+  circle(place?: Place, reach?: number): void
   /** Keeps these states and empires in full color and fades the rest. */
   spotlight(names: string[]): void
   /** Marks where battles and other events happened, or removes the marks. */
@@ -156,6 +159,8 @@ export async function createMap(
         occupied: { type: 'geojson', data: EMPTY },
         occupiedLabels: { type: 'geojson', data: EMPTY },
         outline: { type: 'geojson', data: EMPTY },
+        // Without simplifying, so that a small circle stays round.
+        circle: { type: 'geojson', data: EMPTY, tolerance: 0 },
         events: { type: 'geojson', data: EMPTY },
       },
       layers: [
@@ -215,6 +220,13 @@ export async function createMap(
             'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.6, 6, 3],
             'line-dasharray': [2.5, 1.5],
           },
+        },
+        {
+          id: 'circle',
+          type: 'line',
+          source: 'circle',
+          layout: { 'line-join': 'round' },
+          paint: { 'line-color': '#2b2f33', 'line-width': 2 },
         },
         {
           id: 'claim-names',
@@ -484,6 +496,9 @@ export async function createMap(
     },
     outline(land) {
       source('outline').setData(land ? { type: 'Feature', properties: {}, geometry: land } : EMPTY)
+    },
+    circle(place, reach = 0) {
+      source('circle').setData(place ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: circleAround(place, reach) } } : EMPTY)
     },
     spotlight(names) {
       fade(names, 0.15, 0.35)
