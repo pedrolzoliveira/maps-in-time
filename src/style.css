@@ -172,20 +172,18 @@ body {
 
 #contribute {
   grid-area: 1 / 1;
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
   place-self: end;
   z-index: 1;
   margin: 0.75rem;
-  padding: 0.3rem 0.6rem;
   border-radius: 4px;
+  overflow: hidden;
   background: var(--paper);
-  color: var(--accent);
   font-size: 0.9375rem;
 }
+#contribute a { display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.6rem; color: var(--accent); }
+#contribute a:hover { background: #ece8da; }
+#contribute .visits { padding-top: 0.1rem; color: #5d5f5c; font-size: 0.8125rem; }
 #contribute svg { width: 1rem; height: 1rem; fill: currentColor; }
-#contribute:hover { background: #ece8da; }
 
 #status {
   position: fixed;
@@ -450,7 +448,7 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
   #corner { display: contents; }
   #keys { grid-area: 2 / 1; place-self: end start; z-index: 1; margin: 0.75rem; }
   /* The longer lines have no room next to the GitHub link, so the key goes above it. */
-  #keys:has(#claimed-key:not([hidden]), #no-key:not([hidden])) { margin-bottom: 3rem; }
+  #keys:has(#claimed-key:not([hidden]), #no-key:not([hidden])) { margin-bottom: 4.5rem; }
   #lands { grid-area: 3 / 1; height: 42dvh; border-width: 1px 0 0; border-radius: 0; }
   #corner:has(#lands:not([hidden])) ~ #panel { display: none; }
   /* What happened in the year comes first, so that it can be read while the war plays. */
