@@ -3,8 +3,9 @@ import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
 import './style.css'
 import { createMap } from './map.ts'
-import { snapshots, type TerritoryTopology } from './territories.ts'
-import { changeIndex, changeYears, formatYear, LAST_YEAR, parseYear, START_YEAR } from './timeline.ts'
+import { createPanel } from './panel.ts'
+import { atlas, type TerritoryTopology } from './territories.ts'
+import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR } from './timeline.ts'
 
 const STEP_MS = 450
 const TICKS = [-3400, 1, 1000, 1500, 1800, 1900, LAST_YEAR]
@@ -25,8 +26,8 @@ async function loadBorders(): Promise<TerritoryTopology> {
 }
 
 async function start() {
-  const [topology, draw] = await Promise.all([loadBorders(), createMap('map')])
-  const snapshotAt = snapshots(topology)
+  const [topology, map] = await Promise.all([loadBorders(), createMap('map', (place) => select(place))])
+  const { at, historyAt } = atlas(topology)
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(topology.objects.territories.geometries.map(({ properties }) => properties))
   const last = years.length - 1
@@ -42,7 +43,7 @@ async function start() {
   let shownYear = START_YEAR
   function show(year: number) {
     const index = changeIndex(years, year)
-    if (index !== drawn) draw(snapshotAt(years[index]))
+    if (index !== drawn) map.draw(at(years[index]))
     drawn = index
     shownYear = year
     slider.value = String(index)
@@ -50,8 +51,23 @@ async function start() {
     yearInput.value = formatYear(year)
     previous.disabled = index === 0
     next.disabled = index === last
-    history.replaceState(null, '', `#${year}`)
+    panel.update(year)
+    saveAddress()
   }
+
+  let selected: [number, number] | undefined
+  const saveAddress = () => history.replaceState(null, '', `#${formatAddress(shownYear, selected)}`)
+  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), () => select())
+
+  function select(place?: [number, number]) {
+    const periods = place ? historyAt(place) : []
+    selected = periods.length ? place : undefined
+    map.mark(selected)
+    if (selected) panel.open(periods, shownYear)
+    else panel.close()
+    saveAddress()
+  }
+  window.addEventListener('keydown', ({ key }) => key === 'Escape' && select())
   const step = (by: number) => show(years[Math.min(last, Math.max(0, drawn! + by))])
 
   slider.max = String(last)
@@ -79,8 +95,13 @@ async function start() {
     yearInput.blur()
   })
 
-  const yearInAddress = () => parseYear(location.hash.slice(1)) ?? START_YEAR
-  window.addEventListener('hashchange', () => (stop(), show(yearInAddress())))
+  function showAddress() {
+    const { year = START_YEAR, place } = parseAddress(decodeURIComponent(location.hash.slice(1)))
+    stop()
+    show(year)
+    select(place)
+  }
+  window.addEventListener('hashchange', showAddress)
 
   for (const year of TICKS) {
     const tick = document.createElement('span')
@@ -89,7 +110,7 @@ async function start() {
     element('ticks').append(tick)
   }
 
-  show(yearInAddress())
+  showAddress()
   form.hidden = false
   status.hidden = true
 }

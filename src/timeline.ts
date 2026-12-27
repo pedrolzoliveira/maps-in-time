@@ -2,13 +2,17 @@ export const FIRST_YEAR = -3400
 export const LAST_YEAR = 2024
 export const START_YEAR = 1800
 
+/** The calendar goes from 1 BCE straight to 1 CE. */
+export const yearAfter = (year: number) => (year === -1 ? 1 : year + 1)
+export const yearBefore = (year: number) => (year === 1 ? -1 : year - 1)
+
 /** The years when at least one border or name changes, in order. */
 export function changeYears(ranges: { from: number; to: number }[]): number[] {
   const years = new Set<number>()
   for (const { from, to } of ranges) {
     years.add(from)
-    // The year after a range ends is when the territory disappears. There is no year 0.
-    years.add(to === -1 ? 1 : to + 1)
+    // The year after a range ends is when the territory disappears.
+    years.add(yearAfter(to))
   }
   years.delete(0)
   return [...years].filter((year) => year <= LAST_YEAR).sort((a, b) => a - b)
@@ -21,6 +25,21 @@ export function changeIndex(years: number[], year: number): number {
 }
 
 export const formatYear = (year: number) => (year < 0 ? `${-year} BCE` : year < 1000 ? `${year} CE` : `${year}`)
+
+export const formatRange = (from: number, to: number) =>
+  from === to ? formatYear(from) : `${formatYear(from)} – ${formatYear(to)}`
+
+/** A year and, if one is selected, a place: "1800" or "1800@13.4,52.5". */
+export function formatAddress(year: number, place?: [number, number]): string {
+  return place ? `${year}@${place.map((value) => Number(value.toFixed(3))).join(',')}` : String(year)
+}
+
+export function parseAddress(address: string): { year?: number; place?: [number, number] } {
+  const [year, place = ''] = address.split('@')
+  const [lng, lat, ...rest] = place.split(',').map((value) => (value.trim() ? Number(value) : NaN))
+  const valid = !rest.length && Math.abs(lng) <= 180 && Math.abs(lat) <= 90
+  return { year: parseYear(year), place: valid ? [lng, lat] : undefined }
+}
 
 /** Reads "1800", "500 BCE", "500 bc" or "-500". Returns undefined for anything else. */
 export function parseYear(input: string): number | undefined {

@@ -17,7 +17,15 @@ const CREDIT =
 
 const LABEL_FONT = 'Alegreya Sans'
 
-export async function createMap(container: string): Promise<(snapshot: Snapshot) => void> {
+type Place = [number, number]
+
+export interface WorldMap {
+  draw(snapshot: Snapshot): void
+  /** Marks a place, or removes the mark. */
+  mark(place?: Place): void
+}
+
+export async function createMap(container: string, onPlace: (place: Place) => void): Promise<WorldMap> {
   const [land] = await Promise.all([
     fetch(landUrl).then((response) => response.json() as Promise<Topology>),
     // Names are drawn on a canvas, so the font has to be ready first. The letters pull in its extended set.
@@ -77,7 +85,7 @@ export async function createMap(container: string): Promise<(snapshot: Snapshot)
   map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: CREDIT }), 'top-right')
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
 
-  // Small territories have no room for a name, so pointing at or tapping one shows it.
+  // Small territories have no room for a name, so pointing at one shows it.
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 })
   const showName = (event: maplibregl.MapMouseEvent) => {
     const [territory] = map.queryRenderedFeatures(event.point, { layers: ['territories'] })
@@ -85,14 +93,34 @@ export async function createMap(container: string): Promise<(snapshot: Snapshot)
     else popup.remove()
   }
   map.on('mousemove', showName)
-  map.on('click', showName)
+  map.on('click', ({ lngLat }) => {
+    const { lng, lat } = lngLat.wrap()
+    onPlace([lng, lat])
+  })
   map.on('mouseout', () => popup.remove())
 
   await map.once('load')
   const source = (id: string) => map.getSource(id) as maplibregl.GeoJSONSource
-  return ({ borders, labels }) => {
-    popup.remove()
-    source('borders').setData(borders)
-    source('labels').setData(labels)
+
+  const dot = document.createElement('div')
+  dot.className = 'place'
+  const marker = new maplibregl.Marker({ element: dot })
+  let marked: Place | undefined
+  // Opening the panel makes the map smaller, which can push the marked place out of view.
+  map.on('resize', () => {
+    if (marked && !map.getBounds().contains(marked)) map.easeTo({ center: marked })
+  })
+
+  return {
+    draw({ borders, labels }) {
+      popup.remove()
+      source('borders').setData(borders)
+      source('labels').setData(labels)
+    },
+    mark(place) {
+      marked = place
+      if (place) marker.setLngLat(place).addTo(map)
+      else marker.remove()
+    },
   }
 }

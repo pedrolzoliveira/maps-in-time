@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { changeIndex, changeYears, formatYear, parseYear } from './timeline.ts'
+import { changeIndex, changeYears, formatAddress, formatYear, parseAddress, parseYear } from './timeline.ts'
 
 test('a change happens when a range starts and the year after it ends', () => {
   assert.deepEqual(changeYears([{ from: 1800, to: 1805 }, { from: 1806, to: 2024 }]), [1800, 1806])
@@ -24,4 +24,10 @@ test('reads the years people type', () => {
 
 test('every formatted year can be read back', () => {
   for (const year of [-3400, -1, 1, 999, 1000, 2024]) assert.equal(parseYear(formatYear(year)), year)
+})
+
+test('an address keeps the year and place', () => {
+  assert.deepEqual(parseAddress(formatAddress(-500, [13.4, 52.5])), { year: -500, place: [13.4, 52.5] })
+  assert.deepEqual(parseAddress(formatAddress(1800)), { year: 1800, place: undefined })
+  for (const bad of ['1800@', '1800@1', '1800@500,2', '1800@a,b', '1800@1,2,3']) assert.equal(parseAddress(bad).place, undefined)
 })

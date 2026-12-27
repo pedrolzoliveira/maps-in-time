@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { contains, toPeriods, wikipediaUrl } from './history.ts'
+import { atlas } from './territories.ts'
+
+const { historyAt } = atlas(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')))
+const summary = (point: [number, number]) => historyAt(point).map(({ name, from, to }) => [from, to, name])
+
+test('joins rows with the same name and keeps the gaps', () => {
+  const periods = toPeriods([
+    { name: 'B', from: 1, to: 1900 },
+    { name: 'A', from: -100, to: -51 },
+    { name: 'A', from: -50, to: -1 },
+    { name: 'B', from: 1950, to: 2024 },
+  ])
+  assert.deepEqual(periods.map(({ name, from, to }) => [from, to, name]), [
+    [-3400, -101, undefined], [-100, -1, 'A'], [1, 1900, 'B'], [1901, 1949, undefined], [1950, 2024, 'B'],
+  ])
+})
+
+test('a hole is not part of a territory', () => {
+  const square = (from: number, to: number) => [[from, from], [to, from], [to, to], [from, to], [from, from]]
+  const geometry = { type: 'Polygon' as const, coordinates: [square(0, 10), square(4, 6)] }
+  assert.deepEqual([[1, 1], [5, 5], [11, 1]].map((point) => contains(geometry, point)), [true, false, false])
+})
+
+test('gives the history of real places', () => {
+  const berlin = summary([13.4, 52.5])
+  assert.deepEqual(berlin.slice(-3), [
+    [1945, 1948, 'Union of Soviet Socialist Republics'],
+    [1949, 1990, 'German Democratic Republic'],
+    [1991, 2024, 'Federated Republic of Germany'],
+  ])
+  assert.deepEqual(summary([-99.1, 19.4]).slice(-3), [[1868, 1912, 'Mexico'], [1913, 1919, undefined], [1920, 2024, 'Mexico']])
+})
+
+test('open sea has no history', () => assert.deepEqual(historyAt([-30, 0]), []))
+
+test('links to Wikipedia', () => {
+  assert.equal(wikipediaUrl('Kingdom of Hawaiʻi'), 'https://en.wikipedia.org/wiki/Kingdom_of_Hawai%CA%BBi')
+  assert.equal(wikipediaUrl('id.wikipedia.org/wiki/X'), 'https://id.wikipedia.org/wiki/X')
+})
