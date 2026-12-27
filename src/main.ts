@@ -2,6 +2,7 @@ import '@fontsource/alegreya-sans/500.css'
 import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
 import './style.css'
+import { type Disputes, disputeAt } from './disputes.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
 import { atlas, type TerritoryTopology } from './territories.ts'
@@ -19,17 +20,21 @@ const playButton = element<HTMLButtonElement>('play')
 const previous = element<HTMLButtonElement>('previous')
 const next = element<HTMLButtonElement>('next')
 
-async function loadBorders(): Promise<TerritoryTopology> {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/territories.topo.json`)
-  if (!response.ok) throw new Error(`Borders failed to load: ${response.status}`)
+async function load<T>(file: string): Promise<T> {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/${file}`)
+  if (!response.ok) throw new Error(`${file} failed to load: ${response.status}`)
   return response.json()
 }
 
 async function start() {
-  const [topology, map] = await Promise.all([loadBorders(), createMap('map', (place) => select(place))])
+  const borders = load<TerritoryTopology>('territories.topo.json')
+  const disputes = await load<Disputes>('disputes.geo.json')
+  const [topology, map] = await Promise.all([borders, createMap('map', disputes, (place) => select(place))])
   const { at, historyAt } = atlas(topology)
   // The slider moves one border change at a time, so eras with more changes get more room.
-  const years = changeYears(topology.objects.territories.geometries.map(({ properties }) => properties))
+  const years = changeYears(
+    [...topology.objects.territories.geometries, ...disputes.features].map(({ properties }) => properties),
+  )
   const last = years.length - 1
 
   let timer: number | undefined
@@ -43,7 +48,7 @@ async function start() {
   let shownYear = START_YEAR
   function show(year: number) {
     const index = changeIndex(years, year)
-    if (index !== drawn) map.draw(at(years[index]))
+    if (index !== drawn) map.draw(at(years[index]), years[index])
     drawn = index
     shownYear = year
     slider.value = String(index)
@@ -51,7 +56,8 @@ async function start() {
     yearInput.value = formatYear(year)
     previous.disabled = index === 0
     next.disabled = index === last
-    panel.update(year)
+    element('key').hidden = !disputes.features.some(({ properties: { from, to } }) => from <= year && year <= to)
+    updatePanel()
     saveAddress()
   }
 
@@ -59,12 +65,17 @@ async function start() {
   const saveAddress = () => history.replaceState(null, '', `#${formatAddress(shownYear, selected)}`)
   const panel = createPanel(element('panel'), (year) => (stop(), show(year)), () => select())
 
+  const updatePanel = () => {
+    if (selected) panel.update(shownYear, disputeAt(disputes, selected, shownYear))
+  }
+
   function select(place?: [number, number]) {
     const periods = place ? historyAt(place) : []
     selected = periods.length ? place : undefined
     map.mark(selected)
-    if (selected) panel.open(periods, shownYear)
+    if (selected) panel.open(periods)
     else panel.close()
+    updatePanel()
     saveAddress()
   }
   window.addEventListener('keydown', ({ key }) => key === 'Escape' && select())

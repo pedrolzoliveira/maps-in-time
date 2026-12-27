@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import mapshaper from 'mapshaper'
+import { feature } from 'topojson-client'
 import { PALETTE } from '../../src/palette.ts'
 import { assignColors, colorKey, type Shape } from './colors.ts'
+import { disputeOutlines } from './disputes.ts'
 import { transform } from './transform.ts'
 
 const SOURCE = 'data/raw/cliopatria.geojson'
@@ -36,6 +38,9 @@ const output = JSON.stringify(topology)
 
 await mkdir('public/data', { recursive: true })
 await writeFile(OUTPUT, output)
+
+const { features } = feature(topology, topology.objects.territories) as unknown as typeof territories
+await writeFile('public/data/disputes.geo.json', JSON.stringify(disputeOutlines(features)))
 
 const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`
 console.log(`${territories.features.length} territories written, ${composites} composites left out`)

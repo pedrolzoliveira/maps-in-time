@@ -15,6 +15,13 @@ and say that the data was changed.
 - Only the name, years, membership, Wikipedia title and Wikidata id are kept.
 - Each territory gets a color number, chosen so that neighbours differ and an empire's members match.
 
+## Disputed territories
+
+`disputes.ts` holds the seven disputes, with who holds and claims each one and the sources. To add one, write
+its entry there and its outline in `scripts/data/disputes.ts`, then run `npm run data:prepare`. The outlines are
+land that changed hands between two years of the border data, except Gaza, which comes from
+[Natural Earth](https://www.naturalearthdata.com/). They are approximate.
+
 ## Rebuilding
 
 ```sh
@@ -31,7 +38,9 @@ npm run data:prepare
 - Years are whole years, and `from` and `to` are both inclusive. BCE years are negative. Some ranges cross
   year 0, which does not exist in the BCE/CE calendar, so a year picker should skip it.
 - Borders are approximate, and the data records neither uncertainty nor disputes. For example, Crimea is
-  Russian from 2014 and Jerusalem is Israeli from 1967, with nothing to mark either as disputed.
+  Russian from 2014 and Jerusalem is Israeli from 1967. `disputes.ts` adds seven well-known disputes by hand,
+  but many others are not marked, such as the parts of Ukraine that Russia has held since 2014 and 2022, and
+  Northern Cyprus.
 - Most of Prussia is drawn as "German Confederation" from 1815 to 1867, so Prussia nearly disappears just
   before it unifies Germany.
 - The occupation of Germany is coarse. Berlin is Soviet from 1945 to 1948, and Cologne is American from

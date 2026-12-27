@@ -20,6 +20,7 @@
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
     "mapshaper": "^0.8.35",
+    "polyclip-ts": "^0.16.8",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
