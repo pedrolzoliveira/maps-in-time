@@ -8,6 +8,7 @@ import { statusOf, withArticle } from './control.ts'
 import { create, externalLink } from './dom.ts'
 import type { Period } from './history.ts'
 import { createLineageView, formatShare } from './lineageview.ts'
+import { REACHES } from './around.ts'
 import { createPreview } from './preview.ts'
 import type { Lineage } from './lineage.ts'
 import { type Beliefs, describeReligion } from './religions.ts'
@@ -165,6 +166,49 @@ function describePeople({ count, beliefs }: People, year: number): HTMLElement[]
   return [facts, source]
 }
 
+/** Where people around the selected place are counted. */
+export interface Around {
+  /** In km. */
+  reach: number
+  /** How many there are, once that is known. */
+  people?: number
+  failed?: boolean
+}
+
+/** Counts the people around a place, at a distance that can be changed. */
+function createCounter(onReach: (reach: number) => void) {
+  const root = create('div', 'around')
+  const result = create('p', '')
+  result.setAttribute('role', 'status')
+  const choices = create('div', 'reaches')
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-label', 'How far around the place to count')
+  const buttons = REACHES.map((reach) => {
+    const button = create('button', '', `${reach.toLocaleString('en')} km`)
+    button.type = 'button'
+    button.addEventListener('click', () => onReach(reach))
+    return button
+  })
+  choices.append(...buttons)
+  const source = create('p', 'tip', 'Rough estimate from ')
+  source.append(externalLink('HYDE 3.3', HYDE), ' (CC BY 4.0).')
+  root.append(create('strong', '', 'People around this place'), result, choices, source)
+  root.hidden = true
+  return {
+    root,
+    show(around?: Around) {
+      root.hidden = !around
+      if (!around) return
+      const { reach, people, failed } = around
+      REACHES.forEach((other, i) => buttons[i].setAttribute('aria-pressed', String(other === reach)))
+      result.replaceChildren(
+        failed ? 'The count could not load. Check your connection.' : people === undefined ? 'Counting…' : create('b', '', formatPeople(people)),
+        failed || people === undefined ? '' : ` within ${reach.toLocaleString('en')} km, the circle on the map`,
+      )
+    },
+  }
+}
+
 /** What the panel shows for one year, besides who held the place. */
 export interface YearView extends Status {
   /** The people of the selected state, or of the state that held the selected place. */
@@ -189,7 +233,7 @@ const TABS: [label: string, view?: View][] = [['About'], ['On the map', 'map'], 
  * The story of one place: who holds it in the chosen year, and everyone who held it before and after.
  * Or of one state: what it is, and the years it is on the map.
  */
-export function createPanel(root: HTMLElement, onYear: (year: number) => void, onEmpire: (name: string) => void, onClose: () => void) {
+export function createPanel(root: HTMLElement, onYear: (year: number) => void, onEmpire: (name: string) => void, onClose: () => void, onReach: (reach: number) => void) {
   const content = create('div', 'content')
   const summary = create('div', 'summary')
   summary.setAttribute('aria-live', 'polite')
@@ -200,6 +244,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
   close.setAttribute('aria-label', 'Close')
   close.addEventListener('click', onClose)
   const preview = createPreview(() => scrollToCurrent())
+  const counter = createCounter(onReach)
   const heading = create('h3', '')
   const placeButton = create('button', 'to-place', 'Who held this spot over time?')
   placeButton.type = 'button'
@@ -234,7 +279,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     create('p', '', 'This is about succession, not land. Click a state to go further back or forward. A state without a Map button is not on this map.'),
     wikidata,
   )
-  content.append(summary, tabs, lineageView.root, treeNote, successionNote, parts, preview.root, placeButton, tip, heading, list)
+  content.append(summary, counter.root, tabs, lineageView.root, treeNote, successionNote, parts, preview.root, placeButton, tip, heading, list)
   root.replaceChildren(close, content)
 
   let state: StateView | undefined
@@ -293,6 +338,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       summary.replaceChildren(
         create('h2', '', title ?? 'No state on record'),
         create('p', 'dates', title ? `No state on record, ${range}` : range),
+        counter.root,
         ...(title
           ? extra
           : [create('p', '', "The data has no state here for these years. That doesn't mean the land was empty. Many peoples lived and governed themselves outside the states that this map shows.")]),
@@ -302,6 +348,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     const name = period.name!
     const { empire } = territory
     summary.replaceChildren(create('h2', '', name), create('p', 'dates', formatRange(period.from, period.to)))
+    summary.after(counter.root)
     if (empire && empire !== name) {
       const line = create('p', '', 'Part of: ')
       const whole = create('button', 'link', empire)
@@ -365,6 +412,9 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       list.children[index].firstElementChild!.setAttribute('aria-current', 'true')
       scrollToCurrent()
     },
+
+    /** Shows how many people lived around the selected place, or hides it. */
+    around: counter.show,
 
     close() {
       periods = []
