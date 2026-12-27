@@ -164,6 +164,8 @@ Search names are in `data/aliases.ts`. How the borders, disputes and claims are 
 https://mapsintime.org/ counts its visits, to show whether people use the map. It uses [GoatCounter](https://www.goatcounter.com),
 an open-source counter that sets no cookies and doesn't follow anyone to other sites.
 
+**[See the visit counts](https://mapsintime.goatcounter.com/)**. They are open to everyone.
+
 * **What is counted:** the number of visits, the site a visit came from, the browser and operating system, the screen size, the
   language, and the country or region
 * **What is not counted:** the years, countries and wars that you open, what you search for, and how long you stay
