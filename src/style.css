@@ -88,6 +88,23 @@ body {
   background: repeating-linear-gradient(135deg, #2b2f3396 0 1px, transparent 1px 3px), #b3a07c;
 }
 
+#contribute {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  place-self: end;
+  z-index: 1;
+  margin: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--accent);
+  font-size: 0.9375rem;
+}
+#contribute svg { width: 1rem; height: 1rem; fill: currentColor; }
+#contribute:hover { background: #ece8da; }
+
 #status {
   position: fixed;
   inset: 0;
@@ -290,7 +307,7 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 
 @media (max-width: 700px) {
   body { grid-template: auto 1fr auto auto / 1fr; }
-  #map, #key, #tree { grid-row: 2; }
+  #map, #key, #contribute, #tree { grid-row: 2; }
   #tree { padding-top: 0; }
   #panel:has(.tree-note:not([hidden])) { height: 26dvh; }
   /* A row of its own, because the credit fills the top of the map. */
