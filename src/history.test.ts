@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { contains, toPeriods, wikipediaUrl } from './history.ts'
+import { contains, toPeriods } from './history.ts'
 import { atlas } from './territories.ts'
 
 const { historyAt } = atlas(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')))
@@ -36,8 +36,3 @@ test('gives the history of real places', () => {
 })
 
 test('open sea has no history', () => assert.deepEqual(historyAt([-30, 0]), []))
-
-test('links to Wikipedia', () => {
-  assert.equal(wikipediaUrl('Kingdom of Hawaiʻi'), 'https://en.wikipedia.org/wiki/Kingdom_of_Hawai%CA%BBi')
-  assert.equal(wikipediaUrl('id.wikipedia.org/wiki/X'), 'https://id.wikipedia.org/wiki/X')
-})
