@@ -60,6 +60,8 @@ Then open the address it prints, usually http://localhost:5173. Press Ctrl+C to 
 
 `npm test` runs the tests, and `npm run build` makes the static site in `dist/`.
 
+Every change to `main` is published to https://pedrolzoliveira.github.io/maps-in-time/.
+
 ---
 
 ## Data
