@@ -68,17 +68,15 @@ body {
 /* Leaves room for the search box above the zoom buttons. */
 #map .maplibregl-ctrl-top-left { top: 3.75rem; }
 
-#key {
-  grid-area: 1 / 1;
-  place-self: end start;
-  z-index: 1;
-  margin: 0.75rem;
+#keys { grid-area: 1 / 1; place-self: end start; z-index: 1; display: flex; flex-direction: column; gap: 0.25rem; margin: 0.75rem; }
+.key {
+  margin: 0;
   padding: 0.3rem 0.6rem;
   border-radius: 4px;
   background: var(--paper);
   font-size: 0.9375rem;
 }
-#key::before {
+.key::before {
   content: '';
   display: inline-block;
   width: 1.5rem;
@@ -87,6 +85,7 @@ body {
   vertical-align: -0.05rem;
   background: repeating-linear-gradient(135deg, #2b2f3396 0 1px, transparent 1px 3px), #b3a07c;
 }
+#occupied-key::before { background: repeating-linear-gradient(45deg, #fbfaf5cc 0 2px, transparent 2px 4px), #7d9cb5; }
 
 #contribute {
   grid-area: 1 / 1;
@@ -193,10 +192,10 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 #panel .dates, .range { color: #5d5f5c; }
 #panel a { color: var(--accent); }
 
-.dispute { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
-.dispute dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0.5rem 0; }
-.dispute dt { color: #5d5f5c; }
-.dispute dd { margin: 0; }
+.note { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.note dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0.5rem 0; }
+.note dt { color: #5d5f5c; }
+.note dd { margin: 0; }
 
 .summary, .preview { flex: none; }
 .preview { display: flow-root; margin-top: 0.75rem; }
@@ -213,8 +212,8 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 #panel .credit { font-size: 0.8125rem; color: #5d5f5c; }
 #panel .credit a { color: inherit; }
 /* Next to the text about a dispute, a small image leaves room for the list. */
-.summary:has(.dispute) + .preview img { float: left; width: 7rem; margin: 0.25rem 0.75rem 0.25rem 0; }
-.summary:has(.dispute) + .preview.loading { min-height: 11rem; }
+.summary:has(.note) + .preview img { float: left; width: 7rem; margin: 0.25rem 0.75rem 0.25rem 0; }
+.summary:has(.note) + .preview.loading { min-height: 11rem; }
 /* Holds the space of a typical preview, so that the list below doesn't jump. */
 .preview.loading { min-height: 20rem; }
 
@@ -313,7 +312,7 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 
 @media (max-width: 700px) {
   body { grid-template: auto 1fr auto auto / 1fr; }
-  #map, #key, #contribute, #tree { grid-row: 2; }
+  #map, #keys, #contribute, #tree { grid-row: 2; }
   #tree { padding-top: 0; }
   #panel:has(.tree-note:not([hidden])) { height: 26dvh; }
   /* A row of its own, because the credit fills the top of the map. */

@@ -7,7 +7,8 @@ import type { Topology } from 'topojson-specification'
 import landUrl from 'world-atlas/land-50m.json?url'
 import { unwrapLand } from './land.ts'
 import type { Disputes } from './disputes.ts'
-import type { Box, Snapshot } from './territories.ts'
+import { type Occupied, statusOf } from './control.ts'
+import { type Box, labelFor, type Snapshot } from './territories.ts'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -18,12 +19,12 @@ const CREDIT =
   'Land from <a href="https://www.naturalearthdata.com/">Natural Earth</a>.'
 
 /** Diagonal stripes that repeat without a seam. */
-function stripes(): ImageData {
+function stripes(color: [number, number, number, number], width: number, rising: boolean): ImageData {
   const size = 16
   const image = new ImageData(size, size)
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      if ((x + y) % 8 < 3) image.data.set([43, 47, 51, 150], (y * size + x) * 4)
+      if ((rising ? x + y : x - y + size) % 8 < width) image.data.set(color, (y * size + x) * 4)
     }
   }
   return image
@@ -38,14 +39,31 @@ export interface WorldMap {
   draw(snapshot: Snapshot, year: number): void
   /** Marks a place, or removes the mark. */
   mark(place?: Place): void
-  /** Makes states or whole empires stand out, or none. The place is kept in view when the map gets smaller. */
-  highlight(names?: string[], place?: Place): void
+  /** Draws the occupied lands over the borders. */
+  occupy(occupied: Occupied): void
+  /** Makes states or whole empires stand out, or none, with a dashed line around satellites. The place is kept in view when the map gets smaller. */
+  highlight(names?: string[], place?: Place, satellites?: string[]): void
   /** Outlines a piece of land, or removes the outline. */
   outline(land?: Polygon | MultiPolygon): void
   /** Keeps these states and empires in full color and fades the rest. */
   spotlight(names: string[]): void
   /** Moves the map to show a box. */
   goTo(box: Box): void
+}
+
+/** Names each occupied land, and says that it was occupied. */
+function occupiedLabels({ features }: Occupied) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: features.map((shape) => {
+      const { name, relation, holder, whole, from, to } = shape.properties
+      const label = labelFor(shape)
+      return {
+        ...label,
+        properties: { name: relation ? name : `${name}\n(occupied)`, holder, whole, from, to, size: label.properties.size },
+      }
+    }),
+  }
 }
 
 export async function createMap(
@@ -78,6 +96,8 @@ export async function createMap(
         labels: { type: 'geojson', data: EMPTY },
         empires: { type: 'geojson', data: EMPTY },
         disputes: { type: 'geojson', data: disputes },
+        occupied: { type: 'geojson', data: EMPTY },
+        occupiedLabels: { type: 'geojson', data: EMPTY },
         outline: { type: 'geojson', data: EMPTY },
       },
       layers: [
@@ -100,6 +120,18 @@ export async function createMap(
           paint: { 'line-color': '#2b2f33', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.4, 6, 3] },
         },
         {
+          id: 'satellites',
+          type: 'line',
+          source: 'borders',
+          filter: ['==', ['get', 'name'], ''],
+          layout: { 'line-join': 'round' },
+          paint: {
+            'line-color': '#2b2f33',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.2, 6, 2.5],
+            'line-dasharray': [2.5, 1.5],
+          },
+        },
+        {
           id: 'highlight-empire',
           type: 'line',
           source: 'empires',
@@ -117,6 +149,22 @@ export async function createMap(
             'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.6, 6, 3],
             'line-dasharray': [2.5, 1.5],
           },
+        },
+        // Names of countries come later, so they get their room before those of occupied land.
+        {
+          id: 'occupied-names',
+          type: 'symbol',
+          source: 'occupiedLabels',
+          filter: ['==', ['get', 'from'], ''],
+          layout: {
+            'text-field': ['get', 'name'],
+            'text-font': [LABEL_FONT],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 1, 11, 6, 17],
+            'text-max-width': 8,
+            'text-padding': 4,
+            'symbol-sort-key': ['-', 0, ['get', 'size']],
+          },
+          paint: { 'text-color': '#2b2f33', 'text-halo-color': 'rgba(251, 250, 245, 0.9)', 'text-halo-width': 1.5 },
         },
         {
           id: 'names',
@@ -147,11 +195,13 @@ export async function createMap(
   // Small territories have no room for a name, so pointing at one shows it.
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 })
   const showName = (event: maplibregl.MapMouseEvent) => {
-    const under = map.queryRenderedFeatures(event.point, { layers: ['territories', 'disputes'] })
+    const under = map.queryRenderedFeatures(event.point, { layers: ['territories', 'disputes', 'occupied'] })
     const { name, whole } = under.find(({ layer }) => layer.id === 'territories')?.properties ?? {}
     const territory = name === whole ? name : `${name} (${whole})`
     const dispute = under.find(({ layer }) => layer.id === 'disputes')?.properties.name
-    const text = [territory, dispute && `${dispute}, disputed`].filter(Boolean).join(' · ')
+    const occupation = under.find(({ layer }) => layer.id === 'occupied')?.properties as Occupied['features'][0]['properties'] | undefined
+    const holder = occupation ? `${occupation.name}, ${statusOf(occupation)}` : territory
+    const text = [holder, dispute && `${dispute}, disputed`].filter(Boolean).join(' · ')
     if (text) popup.setLngLat(event.lngLat).setText(text).addTo(map)
     else popup.remove()
   }
@@ -193,7 +243,22 @@ export async function createMap(
   map.on('mouseout', () => popup.remove())
 
   await map.once('load')
-  map.addImage('stripes', stripes(), { pixelRatio: 2 })
+  map.addImage('stripes', stripes([43, 47, 51, 150], 3, true), { pixelRatio: 2 })
+  map.addImage('light-stripes', stripes([251, 250, 245, 190], 4, false), { pixelRatio: 2 })
+  map.addLayer(
+    { id: 'occupied', type: 'fill', source: 'occupied', paint: { 'fill-pattern': 'light-stripes' } },
+    'borders',
+  )
+  map.addLayer(
+    {
+      id: 'occupied-borders',
+      type: 'line',
+      source: 'occupied',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#fbfaf5', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.8, 6, 2] },
+    },
+    'borders',
+  )
   map.addLayer(
     { id: 'disputes', type: 'fill', source: 'disputes', paint: { 'fill-pattern': 'stripes' } },
     'borders',
@@ -209,21 +274,28 @@ export async function createMap(
     if (kept && !map.isMoving() && !map.getBounds().contains(kept)) map.easeTo({ center: kept })
   })
 
-  const isOneOf = (names: string[], property: 'name' | 'whole'): maplibregl.ExpressionSpecification =>
+  const isOneOf = (names: string[], property: 'name' | 'whole' | 'holder'): maplibregl.ExpressionSpecification =>
     ['in', ['get', property], ['literal', names]]
 
   /** Fades every state that is not in the list, or none without a list. */
   function fade(names: string[] | undefined, fills: number, labels: number) {
-    const others = (opacity: number): maplibregl.ExpressionSpecification | number =>
-      names ? ['case', ['any', isOneOf(names, 'name'), isOneOf(names, 'whole')], 1, opacity] : 1
+    const others = (opacity: number, by: 'name' | 'holder' = 'name'): maplibregl.ExpressionSpecification | number =>
+      names ? ['case', ['any', isOneOf(names, by), isOneOf(names, 'whole')], 1, opacity] : 1
     map.setPaintProperty('territories', 'fill-opacity', others(fills))
     map.setPaintProperty('names', 'text-opacity', others(labels))
+    map.setPaintProperty('occupied', 'fill-opacity', others(fills, 'holder'))
+    map.setPaintProperty('occupied-names', 'text-opacity', others(labels, 'holder'))
   }
 
   return {
+    occupy(occupied) {
+      source('occupied').setData(occupied)
+      source('occupiedLabels').setData(occupiedLabels(occupied))
+    },
     draw({ borders, labels, empires }, year) {
       popup.remove()
-      map.setFilter('disputes', ['all', ['<=', ['get', 'from'], year], ['>=', ['get', 'to'], year]])
+      for (const layer of ['disputes', 'occupied', 'occupied-borders', 'occupied-names'])
+        map.setFilter(layer, ['all', ['<=', ['get', 'from'], year], ['>=', ['get', 'to'], year]])
       source('borders').setData(borders)
       source('labels').setData(labels)
       source('empires').setData(empires)
@@ -233,9 +305,10 @@ export async function createMap(
       if (place) marker.setLngLat(place).addTo(map)
       else marker.remove()
     },
-    highlight(names, place) {
+    highlight(names, place, satellites = []) {
       kept = place
-      fade(names, 0.3, 0.55)
+      fade(names && [...names, ...satellites], 0.3, 0.55)
+      map.setFilter('satellites', isOneOf(satellites, 'name'))
       // An empire gets one line around all of it, so its parts must not get their own.
       map.setFilter('highlight', [
         'all',

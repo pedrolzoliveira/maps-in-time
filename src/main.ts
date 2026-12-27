@@ -2,6 +2,8 @@ import '@fontsource/alegreya-sans/500.css'
 import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
 import './style.css'
+import { SATELLITES } from '../data/control.ts'
+import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, type OccupiedTopology, satelliteIn, satellitesOf } from './control.ts'
 import { type Disputes, disputeAt } from './disputes.ts'
 import { belongsTo, wholeOf } from './empires.ts'
 import { createLineages, type Lineage } from './lineage.ts'
@@ -34,19 +36,26 @@ async function load<T>(file: string): Promise<T> {
 }
 
 async function start() {
+  // The map takes clicks as soon as it is there, which can be before the borders have loaded.
+  let ready = false
   const borders = load<TerritoryTopology>('territories.topo.json')
-  const disputes = await load<Disputes>('disputes.geo.json')
+  const [disputes, outlines] = await Promise.all([
+    load<Disputes>('disputes.geo.json'),
+    load<OccupiedTopology>('occupied.topo.json').then(decodeOccupied),
+  ])
   const [data, map] = await Promise.all([
     borders,
-    createMap('map', disputes, (place) => selectAt(place), (place) => selectPlace(place)),
+    createMap('map', disputes, (place) => ready && selectAt(place), (place) => ready && selectPlace(place)),
   ])
+  const occupied = groupOccupied(outlines, data.objects.territories.geometries.map(({ properties }) => properties))
+  map.occupy(occupied)
   const topology = groupEmpires(data)
   const { at, historyAt, historyOf, locate, geometryOf, merged, boxAround, landsOf, partsOf } = atlas(topology)
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
-  const lineageOf = createLineages(territories, geometryOf, boxAround)
+  const lineageOf = createLineages(territories, geometryOf, boxAround, occupied.features)
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
-    [...territories, ...disputes.features.map(({ properties }) => properties)],
+    [...territories, ...SATELLITES, ...[...disputes.features, ...occupied.features].map(({ properties }) => properties)],
   )
   const last = years.length - 1
 
@@ -69,13 +78,17 @@ async function start() {
     yearInput.value = formatYear(year)
     previous.disabled = index === 0
     next.disabled = index === last
-    element('key').hidden = !disputes.features.some(({ properties: { from, to } }) => from <= year && year <= to)
+    const isNow = ({ properties: { from, to } }: { properties: { from: number; to: number } }) => from <= year && year <= to
+    element('disputed-key').hidden = !disputes.features.some(isNow)
+    element('occupied-key').hidden = !occupied.features.some(isNow)
     updatePanel()
     saveAddress()
   }
 
   /** Either a place, or a state and a place in it, unless it came from a link. */
   let selected: { state?: string; place?: Place; view?: View } = {}
+  /** Kept in view while a state is highlighted. */
+  let highlightedPlace: Place | undefined
   /** The state that is followed on the map. */
   let followed: Lineage | undefined
   const tree = createTree(
@@ -106,11 +119,18 @@ async function start() {
     if (!state && !place) return
     if (followed) map.spotlight(followed.holders(shownYear).map(({ name }) => name))
     const dispute = place && disputeAt(disputes, place, shownYear)
+    const occupation = place && occupationAt(occupied, place, shownYear)
+    const satellites = state ? satellitesOf(state, shownYear) : []
+    if (state && !selected.view) map.highlight([state], highlightedPlace, satellites.map((satellite) => satellite.state))
     const holder = place && holderOf(place, state)
-    // A state's panel only mentions the dispute while that state holds the clicked place.
+    // A state's panel only mentions what happened at the clicked place while that state holds it.
     const holds = !state || (holder && belongsTo(state, holder))
     panel.update(shownYear, {
       dispute: holds ? dispute : undefined,
+      occupation: holds ? occupation : undefined,
+      occupations: state ? occupationsBy(occupied, state, shownYear) : [],
+      satellites,
+      satellite: state ? satelliteIn(state, shownYear) : undefined,
       parts: state ? partsOf(state, shownYear) : [],
       clicked: holder?.name,
     })
@@ -148,7 +168,8 @@ async function start() {
       labels.find(({ properties: { name } }) => name === state) ??
       labels.find(({ properties: { whole } }) => whole === state)
     map.mark()
-    map.highlight([state], place ?? (label?.geometry.coordinates as Place | undefined))
+    highlightedPlace = place ?? (label?.geometry.coordinates as Place | undefined)
+    map.highlight([state], highlightedPlace)
     panel.open(periods, {
       name: state,
       onPlace: place && (() => selectPlace(place, state)),
@@ -242,6 +263,7 @@ async function start() {
   // Shown first, because it takes room from the panel, which scrolls its list to the chosen year.
   form.hidden = false
   element('search').hidden = false
+  ready = true
   showAddress()
   status.hidden = true
 }

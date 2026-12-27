@@ -1,4 +1,5 @@
 import type { MultiPolygon, Polygon, Position } from 'geojson'
+import type { Occupied } from './control.ts'
 import { type State, wholeOf } from './empires.ts'
 import { areaOf, RADIANS, ringsOf } from './geometry.ts'
 import { type Entry, toEntries } from './search.ts'
@@ -21,7 +22,7 @@ export interface Holder {
   color: number
 }
 
-/** What came before and after a state or empire, on the land it held at its greatest extent. */
+/** What came before and after a state or empire, on the land it held at its greatest extent, without land it only occupied. */
 export interface Lineage {
   entry: Entry
   /** Positions in the data of its territories when it was largest. An empire has several. */
@@ -38,6 +39,8 @@ export interface Lineage {
 
 const CELLS = 20_000
 const SMALLEST_SHARE = 0.01
+/** How much larger a state's own land has to be in years with occupied land to count as its greatest extent. */
+const OCCUPIED_MARGIN = 1.1
 /** Land that was off the map for longer than this has no clear link to whoever held it before. */
 const LONGEST_GAP = 100
 
@@ -73,6 +76,7 @@ export function createLineages(
   territories: State[],
   geometryOf: (index: number) => Polygon | MultiPolygon,
   boxAround: (indices: number[]) => Box,
+  occupied: Occupied['features'] = [],
 ): (name: string, year: number) => Lineage | undefined {
   const entries = toEntries(territories)
   /** The entries for the state in a territory and for the empire it was part of. Without an empire they are the same. */
@@ -86,13 +90,37 @@ export function createLineages(
   }
   const known = new Map<Entry, Lineage>()
 
-  /** Finds the first year when an entry held the most land, and its territories then. */
-  function greatestOf({ territories: indices }: Entry): { year: number; land: number[] } {
+  /** The occupied parts of each territory. Usually none. */
+  const occupiedIn = territories.map(({ name, from, to }) =>
+    to >= 1900
+      ? occupied.filter(({ properties: p }) => p.holder === name && p.from <= to && p.to >= from).map(({ geometry }) => geometry)
+      : [],
+  )
+  const cellsOccupiedIn = (index: number, box: Box, step: number) =>
+    new Set(occupiedIn[index].flatMap((geometry) => cellsIn(geometry, box, step)))
+
+  /** The cells of a territory without the land it only occupied. */
+  function ownCells(index: number, box: Box, step: number): number[] {
+    const taken = cellsOccupiedIn(index, box, step)
+    return cellsIn(geometryOf(index), box, step).filter((cell) => !taken.has(cell))
+  }
+
+  /** Finds the first year when an entry held the most land of its own, and its territories then. */
+  function greatestOf({ name, territories: indices }: Entry): { year: number; land: number[] } {
     const lands = indices.map((index) => ({ index, ...territories[index], area: areaOf(geometryOf(index)) }))
-    // Only a year when a territory starts can be the first one with the most land.
-    const years = [...new Set(lands.map(({ from }) => from))].map((year) => {
-      const held = lands.filter(({ from, to }) => from <= year && year <= to)
-      return { year, land: held.map(({ index }) => index), area: held.reduce((sum, { area }) => sum + area, 0) }
+    const taken = occupied
+      .filter(({ properties: { holder, whole } }) => holder === name || whole === name)
+      .map(({ geometry, properties: { from, to } }) => ({ from, to, area: areaOf(geometry) }))
+    // Only a year when a territory starts or an occupation has ended can be the first one with the most land.
+    const starts = [...lands.map(({ from }) => from), ...taken.map(({ to }) => yearAfter(to))]
+    const years = [...new Set(starts)].sort((a, b) => a - b).map((year) => {
+      const inYear = ({ from, to }: { from: number; to: number }) => from <= year && year <= to
+      const total = (list: { area: number }[]) => list.reduce((sum, { area }) => sum + area, 0)
+      const held = lands.filter(inYear)
+      const occupiedArea = total(taken.filter(inYear))
+      // The outline on the map can't leave occupied parts out, so years without them are preferred.
+      const area = (total(held) - occupiedArea) / (occupiedArea ? OCCUPIED_MARGIN : 1)
+      return { year, land: held.map(({ index }) => index), area }
     })
     return years.reduce((a, b) => (b.area > a.area ? b : a))
   }
@@ -108,7 +136,7 @@ export function createLineages(
     const step = Math.sqrt(((east - west) * (north - south)) / CELLS)
     const width = Math.ceil((east - west) / step)
     const weight = (cell: number) => Math.cos((south + (Math.floor(cell / width) + 0.5) * step) * RADIANS)
-    const landCells = new Set(land.flatMap((index) => cellsIn(geometryOf(index), box, step)))
+    const landCells = new Set(land.flatMap((index) => ownCells(index, box, step)))
     let total = 0
     for (const cell of landCells) total += weight(cell)
 
@@ -116,7 +144,7 @@ export function createLineages(
     const last = new Map<number, number>()
     for (const index of entry.territories) {
       const { from, to } = territories[index]
-      for (const cell of cellsIn(geometryOf(index), box, step)) {
+      for (const cell of ownCells(index, box, step)) {
         first.set(cell, Math.min(first.get(cell) ?? Infinity, from))
         last.set(cell, Math.max(last.get(cell) ?? -Infinity, to))
       }
@@ -131,10 +159,11 @@ export function createLineages(
       if (w > east || e < west || s > north || n < south) return
       const { from, to } = territory
       let held = 0
+      const taken = cellsOccupiedIn(index, box, step)
       for (const cell of cellsIn(geometryOf(index), box, step)) {
         if (!landCells.has(cell)) continue
         held += weight(cell)
-        if (own.has(index)) continue
+        if (own.has(index) || taken.has(cell)) continue
         const start = first.get(cell)!
         const end = last.get(cell)!
         // A state that the data shows on the same land all along neither came before nor after.

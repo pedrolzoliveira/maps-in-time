@@ -72,10 +72,13 @@ function largestPiece(geometry: Polygon | MultiPolygon): Position[][] {
   return pieces.reduce((a, b) => (ringSize(b[0]) > ringSize(a[0]) ? b : a))
 }
 
-/** Puts the name inside the largest piece of a territory. */
-function labelFor({ geometry, properties: { name, whole } }: Border): Label {
+/** Puts the name inside the largest piece of a territory, unless it has a spot of its own. */
+export function labelFor(
+  { geometry, properties: { name, whole } }: Feature<Polygon | MultiPolygon, { name: string; whole: string }>,
+  spot?: [number, number],
+): Label {
   const largest = largestPiece(geometry)
-  const [x, y] = polylabel(largest, 0.5)
+  const [x, y] = spot ?? polylabel(largest, 0.5)
   return {
     type: 'Feature',
     properties: { name, whole, size: ringSize(largest[0]) },
@@ -169,7 +172,7 @@ export function atlas(topology: TerritoryTopology): Atlas {
   // Placing a name takes longer than decoding, and only the shapes on the map need one.
   const labelOf = (index: number) => {
     let label = labels.get(index)
-    if (!label) labels.set(index, (label = labelFor(decode(index))))
+    if (!label) labels.set(index, (label = labelFor(decode(index), geometries[index].properties.label)))
     return label
   }
 

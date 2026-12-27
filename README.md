@@ -68,6 +68,14 @@ It represents the data as provided.
 
 ---
 
+## Occupied land and satellite states
+
+Since 1900, land that a country held but that was not its own is striped, such as Greenland under the United States in
+1945. Clicking it shows whose land it was, the dates and the sources. Selecting a country such as the Soviet Union puts a dashed line
+around its satellite states. Both lists are written by hand in `data/control.ts`.
+
+---
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org/) 22.18 or newer and [Git](https://git-scm.com/).
