@@ -107,8 +107,7 @@ async function start() {
     const hasOccupied = occupied.features.some(isNow)
     element('disputed-key').hidden = !hasDisputed
     element('occupied-key').hidden = !hasOccupied
-    // Without a key above it, the button has to say what it lists.
-    element('lands-toggle').textContent = hasDisputed || hasOccupied ? 'Show list' : 'Occupied and disputed land'
+    element('no-key').hidden = hasDisputed || hasOccupied
     landList.update(year)
     updatePanel()
     saveAddress()
@@ -249,7 +248,7 @@ async function start() {
     Math.min(...features.map(({ properties }) => properties.from))
   const landList = createLandList(
     element('lands'),
-    element<HTMLButtonElement>('lands-toggle'),
+    element<HTMLButtonElement>('keys'),
     (year) => [
       { title: 'Occupied land', lands: occupiedLands(occupied, year) },
       { title: 'Disputed territory', lands: disputedLands(disputes, year) },

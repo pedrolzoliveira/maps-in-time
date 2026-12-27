@@ -68,16 +68,25 @@ body {
 /* Leaves room for the search box above the zoom buttons. */
 #map .maplibregl-ctrl-top-left { top: 3.75rem; }
 
+/* The key to the stripes, which also opens the list of the striped lands. */
 #keys {
   grid-area: 1 / 1;
   place-self: end start;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: auto;
+  min-height: 2.25rem;
   margin: 0.75rem;
-  border-radius: 4px;
+  padding: 0.3rem 0.6rem;
   background: var(--paper);
   font-size: 0.9375rem;
+  text-align: left;
 }
-.key { margin: 0; padding: 0.3rem 0.6rem 0; }
+#keys:hover { background: #ece8da; }
+#keys svg { width: 1rem; height: 1rem; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.key { display: block; padding: 0.15rem 0; }
 .key::before {
   content: '';
   display: inline-block;
@@ -88,8 +97,6 @@ body {
   background: repeating-linear-gradient(135deg, #2b2f3396 0 1px, transparent 1px 3px), #b3a07c;
 }
 #occupied-key::before { background: repeating-linear-gradient(45deg, #fbfaf5cc 0 2px, transparent 2px 4px), #7d9cb5; }
-
-#lands-toggle { display: block; width: 100%; height: 2.25rem; padding: 0 0.6rem; color: var(--accent); font-size: inherit; text-align: left; }
 
 /* Lies over the bottom left of the map, below the zoom buttons. */
 #lands {
