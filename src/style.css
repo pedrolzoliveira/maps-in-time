@@ -264,9 +264,9 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 #map .maplibregl-popup-tip { display: none; }
 #map .maplibregl-ctrl-attrib { font: 500 1rem/1.4 'Alegreya Sans', sans-serif; font-size: 0.8125rem; }
 
-/* The ways to see a state: about it, followed on the map, or as a family tree. */
+/* The ways to see a state: about it, followed on the map, or by who held its land. */
 .views { flex: none; display: flex; gap: 0.25rem; margin-top: 0.75rem; }
-.views button { flex: 1; height: 2.5rem; padding: 0 0.25rem; border: 1px solid var(--line); font-size: 1rem; white-space: nowrap; }
+.views button { flex: 1 0 auto; height: 2.5rem; padding: 0 0.4rem; border: 1px solid var(--line); font-size: 1rem; white-space: nowrap; }
 .views [aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: 700; }
 .viewing .preview { display: none; }
 
@@ -298,12 +298,15 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 #tree .canvas { position: relative; margin: auto; }
 #tree svg { position: absolute; inset: 0; }
 #tree path { fill: none; stroke: #b9a88a; }
-#tree .node { position: absolute; display: flex; width: 208px; height: 62px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+#tree .node { position: absolute; display: flex; width: 240px; height: 78px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
 #tree .center { background: var(--ink); color: var(--paper); }
 #tree button { height: auto; font-size: 0.875rem; }
 #tree .branch { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 0.6rem; line-height: 1.2; text-align: left; opacity: 1; }
 #tree .branch strong { font-size: 1rem; }
 #tree .branch > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tree .branch .link { white-space: normal; }
+#tree .side { position: absolute; width: 240px; margin: -32px 0 0; font-size: 1.125rem; }
+#tree .none { margin: 0; align-items: center; justify-content: center; border-style: dashed; background: none; font-size: 0.9375rem; color: #5d5f5c; }
 #tree .branch[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
 #tree .to-map { min-width: 2.75rem; border-left: 1px solid var(--line); border-radius: 0; color: var(--accent); }
 #tree .center .to-map { color: inherit; }

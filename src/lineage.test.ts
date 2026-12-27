@@ -53,20 +53,20 @@ test('an empire is followed with all of its parts', () => {
   assert.equal(lineageOf('British Raj', 1900)!.before[0].entry.name, 'British East India Company')
 })
 
-test('the family has small states that came out of an empire, but not neighbours that took a corner of it', () => {
-  const british = lineageOf('British Empire', 1900)!.family
+test('the tree has small states that came out of an empire, but not neighbours that took a corner of it', () => {
+  const british = lineageOf('British Empire', 1900)!.linked
   for (const name of ['Canada', 'Republic of India', 'Jamaica']) assert.ok(names(british.after).includes(name), name)
   assert.ok(names(british.before).includes('Kingdom of Fiji'))
   assert.ok(!names(british.before).includes('Ottoman Empire'))
 
   const roman = lineageOf('Roman Empire', 100)!
   assert.ok(names(roman.after).includes('Sasanian Empire'))
-  assert.ok(!names(roman.family.after).includes('Sasanian Empire'))
-  assert.deepEqual(names(roman.family.after).slice(0, 2), ['Western Roman Empire', 'Eastern Roman Empire'])
+  assert.ok(!names(roman.linked.after).includes('Sasanian Empire'))
+  assert.deepEqual(names(roman.linked.after).slice(0, 2), ['Western Roman Empire', 'Eastern Roman Empire'])
 
-  const mongol = lineageOf('Mongol Empire', 1250)!.family
+  const mongol = lineageOf('Mongol Empire', 1250)!.linked
   assert.deepEqual(names(mongol.after).slice(0, 4), ['Yuan Dynasty', 'Golden Horde', 'Ilkhanate', 'Chagatai Khanate'])
-  assert.deepEqual(names(lineageOf("People's Republic of China", 2024)!.family.before), [
+  assert.deepEqual(names(lineageOf("People's Republic of China", 2024)!.linked.before), [
     'Republic of China', 'Communist Party of China', 'Tibet', 'East Turkestan Republic',
   ])
 })

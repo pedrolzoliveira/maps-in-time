@@ -36,8 +36,8 @@ export interface Lineage {
   greatest: number
   before: Relative[]
   after: Relative[]
-  /** Those with a strong enough link for the family tree. Unlike the lists above, it has the small states of a large empire. */
-  family: { before: Relative[]; after: Relative[] }
+  /** Those that share enough land to be shown in the tree. Unlike the lists above, it has the small states of a large empire. */
+  linked: { before: Relative[]; after: Relative[] }
   /** Every other state that held at least 1% of the land, in order of appearance. */
   everyone: Occupant[]
   /** The states on the land in a year, largest share first. */
@@ -55,8 +55,8 @@ const CELLS = 20_000
 /** Keeps the grid of a worldwide empire fine enough to find its small states. */
 const LARGEST_STEP = 0.5
 const SMALLEST_SHARE = 0.01
-/** States are family if the land that passed between them is at least this part of either one's land. */
-export const FAMILY_SHARE = 0.1
+/** The tree shows a state if the land that passed between the two is at least this part of either one's land. */
+export const LINKED_SHARE = 0.1
 /** How much larger a state's own land has to be in years with occupied land to count as its greatest extent. */
 const OCCUPIED_MARGIN = 1.1
 /** Land that was off the map for longer than this has no clear link to whoever held it before. */
@@ -245,14 +245,14 @@ export function createLineages(
 
     const [before, after] = [rank(previous), rank(next)]
     const isLarge = ({ share }: Relative) => share >= SMALLEST_SHARE
-    const isFamily = ({ share, ownShare }: Relative) => share >= FAMILY_SHARE || ownShare >= FAMILY_SHARE
+    const isLinked = ({ share, ownShare }: Relative) => share >= LINKED_SHARE || ownShare >= LINKED_SHARE
     return {
       entry,
       land,
       greatest,
       before: before.filter(isLarge),
       after: after.filter(isLarge),
-      family: { before: before.filter(isFamily), after: after.filter(isFamily) },
+      linked: { before: before.filter(isLinked), after: after.filter(isLinked) },
       everyone: [...everyone.values()],
       holders: (year) => sharesIn(year).map(([, holder]) => holder).sort((a, b) => b.share - a.share),
     }

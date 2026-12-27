@@ -50,7 +50,7 @@ Which states belong to which empire, and when, is in `data/empires.ts`.
 Click a state, then choose how to follow it:
 
 * **On the map** outlines the land it held at its greatest extent and shows who held that land in any year
-* **Family tree** branches out to the states that held its land before and after
+* **Who held this land** branches out to the states that held its land before and after
 
 States are linked by shared land, not by historical succession. See [data/README.md](data/README.md).
 
