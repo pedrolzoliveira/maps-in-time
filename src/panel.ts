@@ -10,10 +10,13 @@ import type { Period } from './history.ts'
 import { createLineageView, formatShare } from './lineageview.ts'
 import { createPreview } from './preview.ts'
 import type { Lineage } from './lineage.ts'
+import { type Count, formatPeople } from './population.ts'
 import type { Part } from './territories.ts'
 import { formatRange, formatYear, type View } from './timeline.ts'
 
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
+
+const HYDE = 'https://doi.org/10.24416/UU01-94FNH0'
 
 /** Facts about a place that the borders alone don't show, with where they come from. */
 function noteBox(title: string, facts: [term: string, text: string][], note: string | undefined, sources: Source[]) {
@@ -134,8 +137,33 @@ export interface StateView {
   wikidata?: string[]
 }
 
+/** What is known about the people of a state in one year. */
+export interface People {
+  count?: Count
+  religions: string[]
+}
+
+/** How many people lived there and what they believed in, with where that comes from. Nothing where neither is known. */
+function describePeople({ count, religions }: People, year: number): HTMLElement[] {
+  if (!count && !religions.length) return []
+  const facts = create('dl', 'people')
+  const source = create('p', 'tip')
+  if (count) {
+    const share = count.share >= 0.01 ? `, ${formatShare(count.share)} of the world` : ''
+    facts.append(create('dt', '', 'Population'), create('dd', '', `${formatPeople(count.people)}${share}`))
+    source.append(`Rough estimate${count.year === year ? '' : ` for ${formatYear(count.year)}`} from `, externalLink('HYDE 3.3', HYDE), ' (CC BY 4.0). ')
+  }
+  if (religions.length) {
+    facts.append(create('dt', '', religions.length > 1 ? 'Religions' : 'Religion'), create('dd', '', religions.join(', ')))
+    source.append('Religions from ', externalLink('Wikidata', 'https://www.wikidata.org/'), ', from A to Z, may be incomplete.')
+  }
+  return [facts, source]
+}
+
 /** What the panel shows for one year, besides who held the place. */
 export interface YearView extends Status {
+  /** The people of the selected state, or of the state that held the selected place. */
+  people: People
   /** The parts of the selected empire. */
   parts: Part[]
   /** The part of it that was clicked. */
@@ -249,7 +277,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     summary.replaceChildren(create('h2', '', name), create('p', 'dates', `Not on the map in ${formatYear(year)}`))
   }
 
-  function summarize(period: Period, year: number, status: Status) {
+  function summarize(period: Period, year: number, status: Status, people: People) {
     const { dispute } = status
     const extra = describe(status)
     const territory = period.territories.find(({ from, to }) => from <= year && year <= to)
@@ -277,6 +305,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       line.append(whole)
       summary.append(line)
     }
+    if (!state?.view) summary.append(...describePeople(people, year))
     summary.append(...extra)
   }
 
@@ -317,12 +346,12 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       root.hidden = false
     },
 
-    update(year: number, { parts, clicked, ...status }: YearView) {
+    update(year: number, { parts, clicked, people, ...status }: YearView) {
       const index = periods.findIndex(({ from, to }) => from <= year && year <= to)
       const period: Period | undefined = periods[index]
       showParts(year, parts, clicked)
       if (state?.view === 'map') lineageView.update(year)
-      if (period) summarize(period, year, status)
+      if (period) summarize(period, year, status, people)
       else if (state) summarizeAbsent(state.name, year)
       if (period === current) return
       current = period

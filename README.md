@@ -45,6 +45,18 @@ Which states belong to which empire, and when, is in `data/empires.ts`.
 
 ---
 
+## Population and religions
+
+Selecting a state or a place shows, for the chosen year:
+
+* **Population:** about how many people lived inside the borders on the map, and their share of the world. These are rough
+  estimates, more so the further back they go
+* **Religions:** the ones that Wikidata lists for the state, without how many people followed each
+
+Either is left out where there is no data. [data/README.md](data/README.md) explains how both are made.
+
+---
+
 ## Following a state
 
 Click a state, then choose how to follow it:
@@ -145,6 +157,9 @@ Borders come from [Cliopatria](https://github.com/Seshat-Global-History-Databank
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplified for this project. It ends in 2024. The years 2025 and 2026 carry its last borders forward, with the largest changes
 added by hand from the sources that the map links to. 2026 goes up to 27 December.
 See [data/README.md](data/README.md) for the changes, the known limits, and how to rebuild the file.
+
+Population is counted from [HYDE 3.3](https://doi.org/10.24416/UU01-94FNH0) by Kees Klein Goldewijk and others, Utrecht University, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Religions come from [Wikidata](https://www.wikidata.org), which is in the public domain.
 
 The previews in the panel, and what a war's page says about each year, are loaded from Wikipedia in the visitor's browser. Their text is under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and each image has its own license, linked below it.

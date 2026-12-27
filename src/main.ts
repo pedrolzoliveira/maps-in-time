@@ -16,6 +16,8 @@ import { boxOf, claimedLands, disputedLands, occupiedLands, placeIn } from './la
 import { createLineages, type Lineage } from './lineage.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
+import { countPeople, type Population } from './population.ts'
+import { type Religions, religionsIn } from './religions.ts'
 import { closestEntry, createSearch, type Entry, toEntries } from './search.ts'
 import { createSearchBox, type Suggestion } from './searchbox.ts'
 import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
@@ -57,12 +59,14 @@ async function start() {
   // The map takes clicks as soon as it is there, which can be before the borders have loaded.
   let ready = false
   const borders = load<TerritoryTopology>('territories.topo.json')
-  const [disputes, claims, outlines, successions, wars] = await Promise.all([
+  const [disputes, claims, outlines, successions, wars, population, religions] = await Promise.all([
     load<Disputes>('disputes.geo.json'),
     load<ClaimTopology>('claims.topo.json').then(decodeClaims),
     load<OccupiedTopology>('occupied.topo.json').then(decodeOccupied),
     load<SuccessionData>('succession.json'),
     load<War[]>('wars.json'),
+    load<Population>('population.json'),
+    load<Religions>('religions.json'),
   ])
   const [data, map] = await Promise.all([
     borders,
@@ -168,6 +172,14 @@ async function start() {
       .find(({ from, to }) => from <= shownYear && shownYear <= to)
       ?.territories.find(({ from, to }) => from <= shownYear && shownYear <= to)
 
+  /** What is known about the people of a state or empire. An empire's religions are those of the state it is named after. */
+  function peopleOf(name: string | undefined) {
+    const lands = name ? landsOf(name, shownYear).map((index) => territories[index]) : []
+    // In some years the data only has the parts of an empire, so its other years say which item it is.
+    const own = [...lands, ...(lands.length ? territories : [])].find((territory) => territory.name === name && territory.wikidata)
+    return { count: countPeople(population, lands, shownYear), religions: religionsIn(religions, own?.wikidata, shownYear) }
+  }
+
   function updatePanel() {
     const { state, place } = selected
     if (!state && !place) return spotlightWar()
@@ -191,6 +203,7 @@ async function start() {
       occupations: state ? occupationsBy(occupied, state, shownYear) : [],
       satellites,
       satellite: state ? satelliteIn(state, shownYear) : undefined,
+      people: peopleOf(state ?? holder?.name),
       parts: state ? partsOf(state, shownYear) : [],
       clicked: holder?.name,
     })

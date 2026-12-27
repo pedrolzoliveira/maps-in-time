@@ -123,6 +123,41 @@ public domain (CC0). They are made by volunteers, so some are missing or debatab
 
 `npm run data:succession` reads the links again.
 
+## Population
+
+`public/data/population.json` says how many people lived inside each territory. It is counted from
+[HYDE 3.3](https://doi.org/10.24416/UU01-94FNH0), a grid of the world's population
+([paper](https://doi.org/10.5194/essd-9-927-2017)), which is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The site must credit it.
+
+- HYDE has an estimate for every 1,000 years until 1 CE, every 100 years until 1700, every 10 years until 1950, and every year until
+  2023. Years in between are read as steady growth, so a plague or a war between two estimates doesn't show. After 2023 the last estimate stays.
+- The people of a cell are spread evenly over its land. Cells that are mostly sea move to the closest land, because the borders are
+  drawn less exactly than the grid.
+- An empire has the people of all its parts. Land that was only occupied counts for the occupier, as the map draws it.
+- HYDE works back from the countries of today, so numbers for old states are rough, and other historians give other ones.
+- For 2023 the large countries come out within a few percent of published numbers. Very small ones can be far off, such as Monaco and Gaza, and
+  the smallest islands have none.
+
+To make it again, after every `npm run data:prepare` that changes the territories:
+
+```sh
+curl -L -o data/raw/population.nc "https://zenodo.org/api/records/23208896/files/population.nc/content"
+npm run data:population
+```
+
+The file is 660 MB, an unchanged copy of HYDE's that [the authors of pastclim](https://zenodo.org/records/23208896) keep.
+
+## Religions
+
+`public/data/religions.json` holds the religions of each state from [Wikidata](https://www.wikidata.org) (CC0), from the properties
+"religion or worldview" and "official religion". `npm run data:religions` reads them again.
+
+- About a third of the states have any. The best place to add one is Wikidata.
+- Both properties are shown as one list, because "official religion" is often used for religions that were only common.
+- Most have no years, so a list can mix religions from different times. `data/religions.ts` says about when each religion began, to hide it
+  before that, and lists what is left out or renamed and why.
+
 ## Wars
 
 `public/data/wars.json` lists the wars and `public/data/war-events.json` what happened in them, both from

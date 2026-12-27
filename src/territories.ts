@@ -36,11 +36,14 @@ function fillHoles(shapes: TerritoryShape[]): TerritoryShape[] {
   return result
 }
 
+/** The shapes of the data in their own order, with what it swapped put right. */
+export const repair = (shapes: TerritoryShape[]) => fillHoles(unswap(shapes))
+
 /** Marks which states belonged to one empire. */
 export function groupEmpires(topology: TerritoryTopology): TerritoryTopology {
   const { territories } = topology.objects
-  const geometries = fillHoles(unswap(territories.geometries)).flatMap((shape) =>
-    addEmpire(shape.properties).map((properties) => ({ ...shape, properties })),
+  const geometries = repair(territories.geometries).flatMap((shape, row) =>
+    addEmpire(shape.properties).map((properties) => ({ ...shape, properties: { ...properties, row } })),
   )
   // Colonies that the data doesn't link to their empire have a color of their own there.
   const colors = new Map<string, number | undefined>()
