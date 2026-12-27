@@ -6,7 +6,7 @@ import type { Topology } from 'topojson-specification'
 import landUrl from 'world-atlas/land-50m.json?url'
 import { unwrapLand } from './land.ts'
 import type { Disputes } from './disputes.ts'
-import type { Snapshot } from './territories.ts'
+import type { Box, Snapshot } from './territories.ts'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -36,6 +36,8 @@ export interface WorldMap {
   draw(snapshot: Snapshot, year: number): void
   /** Marks a place, or removes the mark. */
   mark(place?: Place): void
+  /** Moves the map to show a box. */
+  goTo(box: Box): void
 }
 
 export async function createMap(
@@ -134,7 +136,7 @@ export async function createMap(
   let marked: Place | undefined
   // Opening the panel makes the map smaller, which can push the marked place out of view.
   map.on('resize', () => {
-    if (marked && !map.getBounds().contains(marked)) map.easeTo({ center: marked })
+    if (marked && !map.isMoving() && !map.getBounds().contains(marked)) map.easeTo({ center: marked })
   })
 
   return {
@@ -148,6 +150,12 @@ export async function createMap(
       marked = place
       if (place) marker.setLngLat(place).addTo(map)
       else marker.remove()
+    },
+    goTo(box) {
+      // The panel may have just opened, so the map has to learn its new size first.
+      map.resize()
+      const { clientWidth, clientHeight } = map.getContainer()
+      map.fitBounds(box, { padding: Math.min(clientWidth, clientHeight) / 6, maxZoom: 5 })
     },
   }
 }

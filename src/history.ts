@@ -25,6 +25,24 @@ export function contains(geometry: Polygon | MultiPolygon, point: Position): boo
   return polygons.some(([outer, ...holes]) => inRing(point, outer) && !holes.some((hole) => inRing(point, hole)))
 }
 
+/** Where two states share a place in the data, leaves the shared years to the one with this name. */
+export function prefer(name: string, territories: Territory[]): Territory[] {
+  const preferred = territories.filter((territory) => territory.name === name)
+  return territories.flatMap((territory) => {
+    if (territory.name === name) return [territory]
+    return preferred.reduce(
+      (left, { from, to }) =>
+        left.flatMap((part) => {
+          if (part.to < from || part.from > to) return [part]
+          const before = { ...part, to: yearBefore(from) }
+          const after = { ...part, from: yearAfter(to) }
+          return [before, after].filter((rest) => rest.from <= rest.to)
+        }),
+      [territory],
+    )
+  })
+}
+
 /** Joins the territories that covered one place into periods from the first year to the last, gaps included. */
 export function toPeriods(territories: Territory[]): Period[] {
   if (!territories.length) return []

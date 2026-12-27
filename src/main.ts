@@ -5,6 +5,8 @@ import './style.css'
 import { type Disputes, disputeAt } from './disputes.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
+import { createSearch, type Entry } from './search.ts'
+import { createSearchBox } from './searchbox.ts'
 import { atlas, type TerritoryTopology } from './territories.ts'
 import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR } from './timeline.ts'
 
@@ -30,10 +32,11 @@ async function start() {
   const borders = load<TerritoryTopology>('territories.topo.json')
   const disputes = await load<Disputes>('disputes.geo.json')
   const [topology, map] = await Promise.all([borders, createMap('map', disputes, (place) => select(place))])
-  const { at, historyAt } = atlas(topology)
+  const { at, historyAt, locate } = atlas(topology)
+  const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
-    [...topology.objects.territories.geometries, ...disputes.features].map(({ properties }) => properties),
+    [...territories, ...disputes.features.map(({ properties }) => properties)],
   )
   const last = years.length - 1
 
@@ -69,8 +72,8 @@ async function start() {
     if (selected) panel.update(shownYear, disputeAt(disputes, selected, shownYear))
   }
 
-  function select(place?: [number, number]) {
-    const periods = place ? historyAt(place) : []
+  function select(place?: [number, number], name?: string) {
+    const periods = place ? historyAt(place, name) : []
     selected = periods.length ? place : undefined
     map.mark(selected)
     if (selected) panel.open(periods)
@@ -78,6 +81,20 @@ async function start() {
     updatePanel()
     saveAddress()
   }
+
+  /** Stays in the chosen year if the state existed then, and otherwise goes to its first year. */
+  function goToEntry({ name, territories: indices }: Entry) {
+    stop()
+    const index =
+      indices.find((i) => territories[i].from <= shownYear && shownYear <= territories[i].to) ?? indices[0]
+    const { from, to } = territories[index]
+    const { place, box } = locate(index)
+    if (shownYear < from || shownYear > to) show(from)
+    select(place, name)
+    map.goTo(box)
+  }
+  createSearchBox(element('search'), createSearch(territories), goToEntry)
+
   window.addEventListener('keydown', ({ key }) => key === 'Escape' && select())
   const step = (by: number) => show(years[Math.min(last, Math.max(0, drawn! + by))])
 
@@ -123,6 +140,7 @@ async function start() {
 
   // Shown first, because it takes room from the panel, which scrolls its list to the chosen year.
   form.hidden = false
+  element('search').hidden = false
   showAddress()
   status.hidden = true
 }
