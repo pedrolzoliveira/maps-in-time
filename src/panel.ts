@@ -86,6 +86,8 @@ export interface StateView {
   onState: (name: string) => void
   /** Present when the state is followed on the map. */
   lineage?: Lineage
+  /** The state's Wikidata ids, when the view is about succession. */
+  wikidata?: string[]
 }
 
 /** What the panel shows for one year, besides who held the place. */
@@ -104,7 +106,7 @@ function wikiOf({ territories }: Period, name: string, year?: number) {
 }
 
 const SHORT = 6
-const TABS: [label: string, view?: View][] = [['About'], ['On the map', 'map'], ['Who held this land', 'tree']]
+const TABS: [label: string, view?: View][] = [['About'], ['On the map', 'map'], ['Who held this land', 'tree'], ['Who came from whom', 'succession']]
 
 /**
  * The story of one place: who holds it in the chosen year, and everyone who held it before and after.
@@ -148,7 +150,14 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     create('p', '', 'Click Map to follow a state on the map.'),
     create('p', 'tip', 'A state is left out only if less than 1% of its own land, and of the other state’s land, passed between them. Occupied land since 1900 is left out too.'),
   )
-  content.append(summary, tabs, lineageView.root, treeNote, parts, preview.root, placeButton, tip, heading, list)
+  const successionNote = create('div', 'tree-note')
+  const wikidata = create('p', 'tip')
+  successionNote.append(
+    create('p', '', 'The states it came from are on the left, and those that came from it are on the right, as recorded in Wikidata, the database behind Wikipedia.'),
+    create('p', '', 'This is about succession, not land. Click a state to go further back or forward. A state without a Map button is not on this map.'),
+    wikidata,
+  )
+  content.append(summary, tabs, lineageView.root, treeNote, successionNote, parts, preview.root, placeButton, tip, heading, list)
   root.replaceChildren(close, content)
 
   let state: StateView | undefined
@@ -233,6 +242,11 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       const about = !state?.view
       lineageView.root.hidden = state?.view !== 'map'
       treeNote.hidden = state?.view !== 'tree'
+      successionNote.hidden = state?.view !== 'succession'
+      wikidata.replaceChildren('Volunteers write these links, so some are missing or debatable. See or correct them on Wikidata: ')
+      state?.wikidata?.forEach((id, i) =>
+        wikidata.append(i ? ', ' : '', externalLink(id, `https://www.wikidata.org/wiki/${id}`)),
+      )
       content.classList.toggle('viewing', !about)
       heading.hidden = list.hidden = !about
       placeButton.hidden = tip.hidden = !about || !state?.onPlace

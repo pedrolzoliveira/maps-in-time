@@ -3,7 +3,7 @@ import type { Occupied } from './control.ts'
 import { type State, wholeOf } from './empires.ts'
 import { areaOf, RADIANS, ringsOf } from './geometry.ts'
 import { contains } from './history.ts'
-import { type Entry, toEntries } from './search.ts'
+import { closestEntry, type Entry, toEntries } from './search.ts'
 import type { Box } from './territories.ts'
 import { yearAfter, yearBefore } from './timeline.ts'
 
@@ -288,11 +288,8 @@ export function createLineages(
   }
 
   return (name, year) => {
-    const distance = ({ from, to }: Entry) => Math.max(from - year, year - to, 0)
-    const named = entries.filter((entry) => entry.name === name)
-    if (!named.length) return
-    // A name that returns after a long absence is another state, so the closest one is meant.
-    const entry = named.reduce((a, b) => (distance(b) < distance(a) ? b : a))
+    const entry = closestEntry(entries, name, year)
+    if (!entry) return
     let lineage = known.get(entry)
     if (!lineage) known.set(entry, (lineage = trace(entry)))
     return lineage

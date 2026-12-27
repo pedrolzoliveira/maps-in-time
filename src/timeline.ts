@@ -37,7 +37,7 @@ export interface Address {
   view?: View
 }
 
-export type View = 'map' | 'tree'
+export type View = 'map' | 'tree' | 'succession'
 
 /** A year and, if one is selected, a state or a place: "1800", "1800:Qing Dynasty", "1800:Qing Dynasty/tree"
  * or "1800@13.4,52.5". */
@@ -49,8 +49,8 @@ export function formatAddress({ year, place, state, view }: Address & { year: nu
 export function parseAddress(address: string): Address {
   const colon = address.indexOf(':')
   if (colon !== -1) {
-    // Only the two views count, because a few names have a slash in them.
-    const [, state, view] = /^(.*?)(?:\/(map|tree))?$/.exec(address.slice(colon + 1))!
+    // Only these views count, because a few names have a slash in them.
+    const [, state, view] = /^(.*?)(?:\/(map|tree|succession))?$/.exec(address.slice(colon + 1))!
     return { year: parseYear(address.slice(0, colon)), state: state || undefined, ...(view && { view: view as View }) }
   }
   const [year, place = ''] = address.split('@')
