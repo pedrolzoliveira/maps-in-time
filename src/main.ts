@@ -5,6 +5,8 @@ import './style.css'
 import { type Disputes, disputeAt } from './disputes.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
+import { createSearch, type Entry } from './search.ts'
+import { createSearchBox } from './searchbox.ts'
 import { atlas, type TerritoryTopology } from './territories.ts'
 import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR } from './timeline.ts'
 
@@ -31,11 +33,15 @@ async function load<T>(file: string): Promise<T> {
 async function start() {
   const borders = load<TerritoryTopology>('territories.topo.json')
   const disputes = await load<Disputes>('disputes.geo.json')
-  const [topology, map] = await Promise.all([borders, createMap('map', disputes, (place) => selectAt(place), (place) => selectPlace(place))])
-  const { at, historyAt, historyOf } = atlas(topology)
+  const [topology, map] = await Promise.all([
+    borders,
+    createMap('map', disputes, (place) => selectAt(place), (place) => selectPlace(place)),
+  ])
+  const { at, historyAt, historyOf, locate } = atlas(topology)
+  const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
-    [...topology.objects.territories.geometries, ...disputes.features].map(({ properties }) => properties),
+    [...territories, ...disputes.features.map(({ properties }) => properties)],
   )
   const last = years.length - 1
 
@@ -63,21 +69,22 @@ async function start() {
     saveAddress()
   }
 
-  /** Either a place, or a state and the place where it was clicked, if it was. */
+  /** Either a place, or a state and a place in it, unless it came from a link. */
   let selected: { state?: string; place?: Place } = {}
   const saveAddress = () =>
     history.replaceState(null, '', `#${encodeURI(formatAddress({ year: shownYear, ...selected }))}`)
   const panel = createPanel(element('panel'), (year) => (stop(), show(year)), () => clear())
 
-  const holderOf = (place: Place) =>
-    historyAt(place).find(({ from, to }) => from <= shownYear && shownYear <= to)?.name
+  /** Who holds a place in the chosen year. If two states share it, the one with the given name. */
+  const holderOf = (place: Place, name?: string) =>
+    historyAt(place, name).find(({ from, to }) => from <= shownYear && shownYear <= to)?.name
 
   function updatePanel() {
     const { state, place } = selected
     if (!state && !place) return
     const dispute = place && disputeAt(disputes, place, shownYear)
     // A state's panel only mentions the dispute while that state holds the clicked place.
-    panel.update(shownYear, dispute && (!state || holderOf(place) === state) ? dispute : undefined)
+    panel.update(shownYear, dispute && (!state || holderOf(place, state) === state) ? dispute : undefined)
   }
 
   function clear() {
@@ -88,8 +95,8 @@ async function start() {
     saveAddress()
   }
 
-  function selectPlace(place: Place) {
-    const periods = historyAt(place)
+  function selectPlace(place: Place, name?: string) {
+    const periods = historyAt(place, name)
     if (!periods.length) return clear()
     selected = { place }
     map.highlight()
@@ -106,7 +113,7 @@ async function start() {
     const label = at(shownYear).labels.features.find(({ properties: { name } }) => name === state)
     map.mark()
     map.highlight(state, place ?? (label?.geometry.coordinates as Place | undefined))
-    panel.open(periods, { name: state, onPlace: place && (() => selectPlace(place)) })
+    panel.open(periods, { name: state, onPlace: place && (() => selectPlace(place, state)) })
     updatePanel()
     saveAddress()
   }
@@ -119,6 +126,20 @@ async function start() {
     else clear()
   }
   window.addEventListener('keydown', ({ key }) => key === 'Escape' && clear())
+
+  /** Stays in the chosen year if the state existed then, and otherwise goes to its first year. */
+  function goToEntry({ name, territories: indices }: Entry) {
+    stop()
+    const index =
+      indices.find((i) => territories[i].from <= shownYear && shownYear <= territories[i].to) ?? indices[0]
+    const { from, to } = territories[index]
+    const { place, box } = locate(index)
+    if (shownYear < from || shownYear > to) show(from)
+    selectState(name, place)
+    map.goTo(box)
+  }
+  createSearchBox(element('search'), createSearch(territories), goToEntry)
+
   const step = (by: number) => show(years[Math.min(last, Math.max(0, drawn! + by))])
 
   slider.max = String(last)
@@ -165,6 +186,7 @@ async function start() {
 
   // Shown first, because it takes room from the panel, which scrolls its list to the chosen year.
   form.hidden = false
+  element('search').hidden = false
   showAddress()
   status.hidden = true
 }

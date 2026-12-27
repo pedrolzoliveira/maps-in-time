@@ -6,7 +6,7 @@ import type { Topology } from 'topojson-specification'
 import landUrl from 'world-atlas/land-50m.json?url'
 import { unwrapLand } from './land.ts'
 import type { Disputes } from './disputes.ts'
-import type { Snapshot } from './territories.ts'
+import type { Box, Snapshot } from './territories.ts'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -39,6 +39,8 @@ export interface WorldMap {
   mark(place?: Place): void
   /** Makes one state stand out, or none. The place is kept in view when the map gets smaller. */
   highlight(name?: string, place?: Place): void
+  /** Moves the map to show a box. */
+  goTo(box: Box): void
 }
 
 export async function createMap(
@@ -177,7 +179,7 @@ export async function createMap(
   let kept: Place | undefined
   // Opening the panel makes the map smaller, which can push the selected place out of view.
   map.on('resize', () => {
-    if (kept && !map.getBounds().contains(kept)) map.easeTo({ center: kept })
+    if (kept && !map.isMoving() && !map.getBounds().contains(kept)) map.easeTo({ center: kept })
   })
 
   return {
@@ -199,6 +201,12 @@ export async function createMap(
       map.setPaintProperty('territories', 'fill-opacity', fade(0.3))
       map.setPaintProperty('names', 'text-opacity', fade(0.55))
       map.setFilter('highlight', ['==', ['get', 'name'], name ?? ''])
+    },
+    goTo(box) {
+      // The panel may have just opened, so the map has to learn its new size first.
+      map.resize()
+      const { clientWidth, clientHeight } = map.getContainer()
+      map.fitBounds(box, { padding: Math.min(clientWidth, clientHeight) / 6, maxZoom: 5 })
     },
   }
 }

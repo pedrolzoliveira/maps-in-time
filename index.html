@@ -10,6 +10,22 @@
   </head>
   <body>
     <main id="map" aria-label="World map"></main>
+    <search id="search" hidden>
+      <input
+        type="search"
+        role="combobox"
+        aria-label="Search countries and empires"
+        aria-autocomplete="list"
+        aria-controls="results"
+        aria-expanded="false"
+        placeholder="Search countries and empires"
+        autocomplete="off"
+        spellcheck="false"
+        enterkeyhint="go"
+      />
+      <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
+      <p role="status"></p>
+    </search>
     <p id="key" hidden>Disputed territory</p>
     <section id="panel" aria-label="History of the selected place" hidden></section>
     <p id="status" role="status">Loading borders…</p>

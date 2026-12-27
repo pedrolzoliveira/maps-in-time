@@ -20,7 +20,7 @@ function describe({ name, heldBy, claimedBy, note, sources }: Dispute) {
 /** What the panel is about when a state is selected instead of a place. */
 export interface StateView {
   name: string
-  /** Switches to the story of the place that was clicked. Missing if the state wasn't picked on the map. */
+  /** Switches to the story of a place in the state. Missing if the state came from a link. */
   onPlace?: () => void
 }
 

@@ -3,7 +3,7 @@ import polylabel from 'polylabel'
 import { feature } from 'topojson-client'
 import type { MultiPolygon as TopoMultiPolygon, Polygon as TopoPolygon, Topology } from 'topojson-specification'
 import type { Territory } from '../scripts/data/transform.ts'
-import { contains, type Period, toPeriods } from './history.ts'
+import { contains, type Period, prefer, toPeriods } from './history.ts'
 import { PALETTE } from './palette.ts'
 
 type TerritoryShape = (TopoPolygon<Territory> | TopoMultiPolygon<Territory>) & { properties: Territory }
@@ -24,10 +24,14 @@ function ringSize(ring: Position[]): number {
   return Math.abs(sum) * Math.cos((ring[0][1] * Math.PI) / 180)
 }
 
+function largestPiece(geometry: Polygon | MultiPolygon): Position[][] {
+  const pieces = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+  return pieces.reduce((a, b) => (ringSize(b[0]) > ringSize(a[0]) ? b : a))
+}
+
 /** Puts the name inside the largest piece of a territory. */
 function labelFor({ geometry, properties: { name } }: Border): Label {
-  const pieces = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
-  const largest = pieces.reduce((a, b) => (ringSize(b[0]) > ringSize(a[0]) ? b : a))
+  const largest = largestPiece(geometry)
   const [x, y] = polylabel(largest, 0.5)
   return {
     type: 'Feature',
@@ -36,7 +40,7 @@ function labelFor({ geometry, properties: { name } }: Border): Label {
   }
 }
 
-type Box = [west: number, south: number, east: number, north: number]
+export type Box = [west: number, south: number, east: number, north: number]
 
 /** The box around each shape, without decoding the shapes. */
 function boxes({ arcs, transform }: TerritoryTopology, geometries: TerritoryShape[]): Box[] {
@@ -65,10 +69,13 @@ function boxes({ arcs, transform }: TerritoryTopology, geometries: TerritoryShap
 export interface Atlas {
   /** The borders and names in a year. */
   at(year: number): Snapshot
-  /** Everyone who held a place, in order. Empty where no state is ever recorded, such as at sea. */
-  historyAt(place: Position): Period[]
+  /** Everyone who held a place, in order. Empty where no state is ever recorded, such as at sea.
+   * Where the data gives a year to two states, it shows the one with the given name. */
+  historyAt(place: Position, name?: string): Period[]
   /** The runs of years when a state is on the map, in order. Empty if the name is unknown. */
   historyOf(name: string): Period[]
+  /** A point inside the largest piece of a territory, and the box around that piece. */
+  locate(index: number): { place: [number, number]; box: Box }
 }
 
 export function atlas(topology: TerritoryTopology): Atlas {
@@ -93,7 +100,7 @@ export function atlas(topology: TerritoryTopology): Atlas {
 
   let shapeBoxes: Box[] | undefined
 
-  const historyAt = (place: Position) => {
+  const historyAt = (place: Position, name?: string) => {
     const [lng, lat] = place
     shapeBoxes ??= boxes(topology, geometries)
     const holders = geometries.filter((_, index) => {
@@ -101,7 +108,8 @@ export function atlas(topology: TerritoryTopology): Atlas {
       if (lng < west || lng > east || lat < south || lat > north) return false
       return contains(decode(index).border.geometry, place)
     })
-    return toPeriods(holders.map(({ properties }) => properties))
+    const territories = holders.map(({ properties }) => properties)
+    return toPeriods(name ? prefer(name, territories) : territories)
   }
 
   const at = (year: number): Snapshot => {
@@ -119,5 +127,15 @@ export function atlas(topology: TerritoryTopology): Atlas {
       (period) => period.name,
     )
 
-  return { at, historyAt, historyOf }
+  const locate = (index: number) => {
+    const piece = largestPiece(decode(index).border.geometry)
+    const lngs = piece[0].map(([lng]) => lng)
+    const lats = piece[0].map(([, lat]) => lat)
+    const box: Box = [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)]
+    // Fine enough for the smallest states, where a coarse answer can fall outside the border.
+    const [lng, lat] = polylabel(piece, Math.min(box[2] - box[0], box[3] - box[1]) / 50)
+    return { place: [lng, lat] as [number, number], box }
+  }
+
+  return { at, historyAt, historyOf, locate }
 }
