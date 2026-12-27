@@ -5,6 +5,7 @@ import { feature } from 'topojson-client'
 import type { Topology } from 'topojson-specification'
 import landUrl from 'world-atlas/land-50m.json?url'
 import { unwrapLand } from './land.ts'
+import type { Disputes } from './disputes.ts'
 import type { Snapshot } from './territories.ts'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -15,17 +16,33 @@ const CREDIT =
   '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified. ' +
   'Land from <a href="https://www.naturalearthdata.com/">Natural Earth</a>.'
 
+/** Diagonal stripes that repeat without a seam. */
+function stripes(): ImageData {
+  const size = 16
+  const image = new ImageData(size, size)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if ((x + y) % 8 < 3) image.data.set([43, 47, 51, 150], (y * size + x) * 4)
+    }
+  }
+  return image
+}
+
 const LABEL_FONT = 'Alegreya Sans'
 
 type Place = [number, number]
 
 export interface WorldMap {
-  draw(snapshot: Snapshot): void
+  draw(snapshot: Snapshot, year: number): void
   /** Marks a place, or removes the mark. */
   mark(place?: Place): void
 }
 
-export async function createMap(container: string, onPlace: (place: Place) => void): Promise<WorldMap> {
+export async function createMap(
+  container: string,
+  disputes: Disputes,
+  onPlace: (place: Place) => void,
+): Promise<WorldMap> {
   const [land] = await Promise.all([
     fetch(landUrl).then((response) => response.json() as Promise<Topology>),
     // Names are drawn on a canvas, so the font has to be ready first. The letters pull in its extended set.
@@ -47,6 +64,7 @@ export async function createMap(container: string, onPlace: (place: Place) => vo
         land: { type: 'geojson', data: unwrapLand(feature(land, land.objects.land)) },
         borders: { type: 'geojson', data: EMPTY },
         labels: { type: 'geojson', data: EMPTY },
+        disputes: { type: 'geojson', data: disputes },
       },
       layers: [
         { id: 'sea', type: 'background', paint: { 'background-color': '#dbe4e6' } },
@@ -88,8 +106,11 @@ export async function createMap(container: string, onPlace: (place: Place) => vo
   // Small territories have no room for a name, so pointing at one shows it.
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 })
   const showName = (event: maplibregl.MapMouseEvent) => {
-    const [territory] = map.queryRenderedFeatures(event.point, { layers: ['territories'] })
-    if (territory) popup.setLngLat(event.lngLat).setText(territory.properties.name).addTo(map)
+    const under = map.queryRenderedFeatures(event.point, { layers: ['territories', 'disputes'] })
+    const territory = under.find(({ layer }) => layer.id === 'territories')?.properties.name
+    const dispute = under.find(({ layer }) => layer.id === 'disputes')?.properties.name
+    const text = [territory, dispute && `${dispute}, disputed`].filter(Boolean).join(' · ')
+    if (text) popup.setLngLat(event.lngLat).setText(text).addTo(map)
     else popup.remove()
   }
   map.on('mousemove', showName)
@@ -100,6 +121,11 @@ export async function createMap(container: string, onPlace: (place: Place) => vo
   map.on('mouseout', () => popup.remove())
 
   await map.once('load')
+  map.addImage('stripes', stripes(), { pixelRatio: 2 })
+  map.addLayer(
+    { id: 'disputes', type: 'fill', source: 'disputes', paint: { 'fill-pattern': 'stripes' } },
+    'borders',
+  )
   const source = (id: string) => map.getSource(id) as maplibregl.GeoJSONSource
 
   const dot = document.createElement('div')
@@ -112,8 +138,9 @@ export async function createMap(container: string, onPlace: (place: Place) => vo
   })
 
   return {
-    draw({ borders, labels }) {
+    draw({ borders, labels }, year) {
       popup.remove()
+      map.setFilter('disputes', ['all', ['<=', ['get', 'from'], year], ['>=', ['get', 'to'], year]])
       source('borders').setData(borders)
       source('labels').setData(labels)
     },
