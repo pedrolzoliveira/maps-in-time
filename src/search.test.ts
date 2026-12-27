@@ -6,9 +6,9 @@ import { feature } from 'topojson-client'
 import { ALIASES } from '../data/aliases.ts'
 import { contains } from './history.ts'
 import { createSearch, normalize } from './search.ts'
-import { atlas, type TerritoryTopology } from './territories.ts'
+import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
 
-const topology: TerritoryTopology = JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8'))
+const topology = groupEmpires(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')) as TerritoryTopology)
 const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
 const search = createSearch(territories)
 const names = (query: string) => search(query).map(({ entry }) => entry.name)
@@ -74,4 +74,10 @@ test('a found state is shown even where the data gives its land to two states', 
   const { place } = locate(swiss.territories[0])
   const holder = historyAt(place, swiss.name).find(({ from, to }) => from <= swiss.from && swiss.from <= to)
   assert.equal(holder?.name, 'Swiss Confederation')
+})
+
+test('an empire is one result, before its parts', () => {
+  assert.equal(names('british empire')[0], 'British Empire')
+  assert.equal(names('british empire').filter((name) => name === 'British Empire').length, 1)
+  assert.equal(search('british empire').find(({ entry }) => entry.name === 'British Raj')?.hint, 'Part of British Empire')
 })

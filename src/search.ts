@@ -1,8 +1,8 @@
 import { ALIASES, COUNTRY_WORDS } from '../data/aliases.ts'
-import type { Territory } from '../scripts/data/transform.ts'
+import type { State } from './empires.ts'
 import { LAST_YEAR } from './timeline.ts'
 
-/** A name in the data and the years it was used. A name that returns after a long absence gets a second entry. */
+/** A state or empire and the years it was on the map. A name that returns after a long absence gets a second entry. */
 export interface Entry {
   name: string
   from: number
@@ -34,27 +34,29 @@ export const normalize = (text: string) =>
 const withoutNote = (title: string) => title.replaceAll('_', ' ').replace(/\s*\(.*\)$/, '')
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
 
-export function toEntries(territories: Territory[]): Entry[] {
+export function toEntries(territories: State[]): Entry[] {
   const entries: Entry[] = []
   const latest = new Map<string, Entry>()
   const order = territories.map((_, index) => index).sort((a, b) => territories[a].from - territories[b].from)
   for (const index of order) {
-    const { name, from, to } = territories[index]
-    const entry = latest.get(name)
-    if (entry && from - entry.to <= LONG_ABSENCE) {
-      entry.to = Math.max(entry.to, to)
-      entry.territories.push(index)
-    } else {
-      const added = { name, from, to, territories: [index] }
-      entries.push(added)
-      latest.set(name, added)
+    const { name: own, empire = own, from, to } = territories[index]
+    for (const name of new Set([empire, own])) {
+      const entry = latest.get(name)
+      if (entry && from - entry.to <= LONG_ABSENCE) {
+        entry.to = Math.max(entry.to, to)
+        entry.territories.push(index)
+      } else {
+        const added = { name, from, to, territories: [index] }
+        entries.push(added)
+        latest.set(name, added)
+      }
     }
   }
   return entries
 }
 
 /** Builds a search over every name in the data. */
-export function createSearch(territories: Territory[]): (query: string) => Result[] {
+export function createSearch(territories: State[]): (query: string) => Result[] {
   const term = (text: string) => {
     const key = normalize(text)
     return { text, key, words: key.split(' ') }
@@ -68,10 +70,15 @@ export function createSearch(territories: Territory[]): (query: string) => Resul
       name,
       aliases: terms([
         ...(ALIASES[entry.name] ?? []),
-        ...rows.flatMap(({ wiki }) => (wiki ? [withoutNote(wiki)] : [])),
+        ...rows.flatMap(({ name, wiki }) => (wiki && name === entry.name ? [withoutNote(wiki)] : [])),
       ]),
       countries: terms(name.words.flatMap((word) => COUNTRY_WORDS[word] ?? [])),
-      empires: terms(rows.flatMap(({ memberOf = [] }) => memberOf.map(withoutParentheses))),
+      empires: terms(
+        rows
+          .filter((row) => row.name === entry.name)
+          .flatMap(({ empire, memberOf = [] }) => [...(empire ? [empire] : []), ...memberOf.map(withoutParentheses)])
+          .filter((empire) => empire !== entry.name),
+      ),
     }
   })
 

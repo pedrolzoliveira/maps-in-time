@@ -36,6 +36,15 @@ The map is a visualization of structured historical information.
 
 ---
 
+## Empires
+
+A state and its colonies, dominions or vassals count as one empire, such as the British Empire.
+Clicking any part selects the whole empire, and the panel lists its parts in that year. Click a part to see it alone.
+
+Which states belong to which empire, and when, is in `data/empires.ts`.
+
+---
+
 ## Following a state
 
 Click a state, then choose how to follow it:

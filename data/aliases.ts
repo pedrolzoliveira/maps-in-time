@@ -6,6 +6,7 @@ export const ALIASES: Record<string, string[]> = {
   'Ayutthaya Kingdom': ['Siam', 'Thailand'],
   'Belgian Congo': ['Zaire'],
   'British Ceylon': ['Sri Lanka'],
+  'British Empire': ['British Colonial Empire'],
   'British Raj': ['India'],
   'Byzantine Empire': ['Eastern Roman Empire', 'Byzantium'],
   'Caliphate of Córdoba': ['Al-Andalus'],
