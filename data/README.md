@@ -123,6 +123,54 @@ public domain (CC0). They are made by volunteers, so some are missing or debatab
 
 `npm run data:succession` reads the links again.
 
+## Population
+
+`public/data/population.json` says how many people lived inside each territory. It is counted from
+[HYDE 3.3](https://doi.org/10.24416/UU01-94FNH0), a grid of the world's population
+([paper](https://doi.org/10.5194/essd-9-927-2017)), which is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The site must credit it.
+
+- HYDE has an estimate for every 1,000 years until 1 CE, every 100 years until 1700, every 10 years until 1950, and every year until
+  2023. Years in between are read as steady growth, so a plague or a war between two estimates doesn't show. After 2023 the last estimate stays.
+- The people of a cell are spread evenly over its land. Cells that are mostly sea move to the closest land, because the borders are
+  drawn less exactly than the grid.
+- An empire has the people of all its parts. Land that was only occupied counts for the occupier, as the map draws it.
+- HYDE works back from the countries of today, so numbers for old states are rough, and other historians give other ones.
+- For 2023 the large countries come out within a few percent of published numbers. Very small ones can be far off, such as Monaco and Gaza, and
+  the smallest islands have none.
+
+To make it again, after every `npm run data:prepare` that changes the territories:
+
+```sh
+curl -L -o data/raw/population.nc "https://zenodo.org/api/records/23208896/files/population.nc/content"
+npm run data:population
+```
+
+`npm run data:heat` makes the heat map from the same file, one picture in `public/data/heat/` for each year that HYDE has, or every
+10 years after 1700. The site loads only the picture closest to the chosen year. It has to be made again only when HYDE or
+the colors in `src/heat.ts` change.
+
+The file is 660 MB, an unchanged copy of HYDE's that [the authors of pastclim](https://zenodo.org/records/23208896) keep.
+
+## Religions
+
+`public/data/religions.json` holds the religions of each state. `npm run data:religions` reads them again, in this order:
+
+1. The religion field of the infobox in the state's [Wikipedia](https://en.wikipedia.org) article, with percentages where it has them.
+2. [Wikidata](https://www.wikidata.org) (CC0), "religion or worldview" and "official religion", where the article has none.
+
+`ADDED` in `data/religions.ts` comes before both. It is written by hand for large states that the sources leave out or get wrong, and
+each entry names the Wikipedia article that it is from.
+
+- The file also says which group and color each religion belongs to and about when it began, to hide it before that.
+- Few lists of past states have percentages. The map then gives every religion as many squares, even if one was far larger.
+- Religions called a minority, or under 5%, are in the panel but not on the map. Judaism counts as a minority wherever a list has no
+  percentages, except in the states in `JEWISH_STATES`.
+- Percentages of a country of today are used from 1960 on, with the year they are about. They don't change along the way.
+- A list is about the whole life of a state, so it can mix religions from different times.
+- An empire's parts each have their own list. Where a part has none, it is gray.
+- The World Religion Project (Correlates of War) has percentages since 1945, but its terms don't allow sharing the data.
+
 ## Wars
 
 `public/data/wars.json` lists the wars and `public/data/war-events.json` what happened in them, both from

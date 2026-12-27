@@ -5,6 +5,8 @@ import { yearAfter, yearBefore } from './timeline.ts'
 /** A territory of the data, with the empire it was part of. */
 export interface State extends Territory {
   empire?: string
+  /** Its position in the border data, where its population is listed too. */
+  row?: number
 }
 
 /** The largest unit a territory was part of: its empire, or otherwise the state itself. */

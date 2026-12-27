@@ -138,6 +138,36 @@ body {
 #lands li span { font-size: 0.9375rem; color: #5d5f5c; }
 #lands .more { height: 2.5rem; margin-left: -0.5rem; padding: 0 0.5rem; color: var(--accent); font-size: 1rem; }
 
+/* What the colors of the map show, below the credit. */
+#coloring {
+  grid-area: 1 / 1;
+  place-self: start end;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 0.25rem;
+  max-height: calc(100% - 5.5rem);
+  margin: 2rem 0.75rem 0;
+  pointer-events: none;
+}
+#coloring > * { pointer-events: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+#coloring [role='group'] { flex: none; display: flex; padding: 0.15rem; }
+#coloring button { height: 2.25rem; padding: 0 0.7rem; font-size: 1rem; }
+#coloring [aria-pressed='true'] { background: var(--accent); color: var(--paper); font-weight: 700; }
+#coloring details { width: 15.5rem; padding: 0.4rem 0.75rem 0.6rem; overflow-y: auto; }
+#coloring details:not([open]) { width: auto; padding-bottom: 0.4rem; }
+#coloring summary { cursor: pointer; }
+#coloring ul { margin: 0.4rem 0 0; padding: 0; list-style: none; }
+#coloring li { display: flex; align-items: center; gap: 0.5rem; padding: 0.1rem 0; }
+#coloring .swatch { width: 1.25rem; height: 0.9rem; }
+#coloring strong { display: block; margin-top: 0.4rem; }
+#coloring p { margin: 0.4rem 0 0; font-size: 0.875rem; color: #5d5f5c; }
+#coloring a { color: inherit; }
+.ramp { height: 0.75rem; margin-top: 0.3rem; border-radius: 2px; }
+.ramp-ticks { position: relative; height: 1.2rem; font-size: 0.875rem; }
+.ramp-ticks span { position: absolute; transform: translateX(-50%); }
+
 #contribute {
   grid-area: 1 / 1;
   display: flex;
@@ -254,6 +284,11 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 .note details p { margin: 0 0 0.5rem 1rem; }
 .note dt { color: #5d5f5c; }
 .note dd { margin: 0; }
+
+.people { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0.75rem 0 0; }
+.people dt { color: #5d5f5c; }
+.people dd { margin: 0; }
+#panel .people + .tip { margin: 0.25rem 0 0; font-size: 0.8125rem; }
 
 .summary, .preview { flex: none; }
 .preview { display: flow-root; margin-top: 0.75rem; }
@@ -393,7 +428,9 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 
 @media (max-width: 700px) {
   body { grid-template: auto 1fr auto auto / 1fr; }
-  #map, #contribute, #tree { grid-row: 2; }
+  #map, #contribute, #coloring, #tree { grid-row: 2; }
+  #coloring { margin: 3.25rem 0.5rem 0; max-height: calc(100% - 3.5rem); }
+  #coloring button { height: 2.5rem; }
   #tree { padding-top: 0; }
   #panel:has(.tree-note:not([hidden])) { height: 26dvh; }
   /* A row of its own, because the credit fills the top of the map. */

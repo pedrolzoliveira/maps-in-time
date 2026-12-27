@@ -27,6 +27,17 @@
       <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
       <p role="status"></p>
     </search>
+    <section id="coloring" hidden>
+      <div role="group" aria-label="What the map shows">
+        <button type="button" data-coloring="borders" aria-pressed="true">Borders</button>
+        <button type="button" data-coloring="population" aria-pressed="false">Population</button>
+        <button type="button" data-coloring="religions" aria-pressed="false">Religions</button>
+      </div>
+      <details hidden>
+        <summary>Colors</summary>
+        <div class="legend"></div>
+      </details>
+    </section>
     <section id="tree" aria-label="States before and after" hidden></section>
     <div id="corner">
       <section id="lands" aria-label="Occupied, claimed and disputed land" hidden></section>

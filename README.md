@@ -45,6 +45,22 @@ Which states belong to which empire, and when, is in `data/empires.ts`.
 
 ---
 
+## Population and religions
+
+The switch at the top right changes what the colors on the map mean. It follows the chosen year, and `?show=population` or
+`?show=religions` in the address opens the site that way.
+
+* **Borders:** a color for each state
+* **Population:** a heat map of how many people lived in each place, with the borders on top
+* **Religions:** a color for each group of religions. Where a state has several, it is covered in squares. If the shares are
+  known, each religion has its share of the squares. Otherwise all have the same number, which says nothing about their size.
+  Gray means that there is no data
+
+Selecting a state also shows about how many people lived inside its borders, their share of the world, and its religions. These are
+rough estimates, more so the further back they go. [data/README.md](data/README.md) explains how they are made.
+
+---
+
 ## Following a state
 
 Click a state, then choose how to follow it:
@@ -145,6 +161,10 @@ Borders come from [Cliopatria](https://github.com/Seshat-Global-History-Databank
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplified for this project. It ends in 2024. The years 2025 and 2026 carry its last borders forward, with the largest changes
 added by hand from the sources that the map links to. 2026 goes up to 27 December.
 See [data/README.md](data/README.md) for the changes, the known limits, and how to rebuild the file.
+
+Population is counted from [HYDE 3.3](https://doi.org/10.24416/UU01-94FNH0) by Kees Klein Goldewijk and others, Utrecht University, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Religions come from
+[Wikipedia](https://en.wikipedia.org), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and [Wikidata](https://www.wikidata.org), which is in the public domain.
 
 The previews in the panel, and what a war's page says about each year, are loaded from Wikipedia in the visitor's browser. Their text is under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and each image has its own license, linked below it.

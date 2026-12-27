@@ -12,7 +12,7 @@ type TerritoryShape = (TopoPolygon<State> | TopoMultiPolygon<State>) & { propert
 export type TerritoryTopology = Topology<{ territories: { type: 'GeometryCollection'; geometries: TerritoryShape[] } }>
 
 /** `whole` is the empire a state was part of, or otherwise the state itself. */
-type Border = Feature<Polygon | MultiPolygon, { name: string; whole: string; inEmpire: boolean; color: string }>
+type Border = Feature<Polygon | MultiPolygon, { name: string; whole: string; inEmpire: boolean; color: string; index: number }>
 type Label = Feature<Point, { name: string; whole: string; size: number }>
 type Outline = Feature<Polygon | MultiPolygon, { whole: string }>
 
@@ -36,11 +36,14 @@ function fillHoles(shapes: TerritoryShape[]): TerritoryShape[] {
   return result
 }
 
+/** The shapes of the data in their own order, with what it swapped put right. */
+export const repair = (shapes: TerritoryShape[]) => fillHoles(unswap(shapes))
+
 /** Marks which states belonged to one empire. */
 export function groupEmpires(topology: TerritoryTopology): TerritoryTopology {
   const { territories } = topology.objects
-  const geometries = fillHoles(unswap(territories.geometries)).flatMap((shape) =>
-    addEmpire(shape.properties).map((properties) => ({ ...shape, properties })),
+  const geometries = repair(territories.geometries).flatMap((shape, row) =>
+    addEmpire(shape.properties).map((properties) => ({ ...shape, properties: { ...properties, row } })),
   )
   // Colonies that the data doesn't link to their empire have a color of their own there.
   const colors = new Map<string, number | undefined>()
@@ -159,6 +162,7 @@ export function atlas(topology: TerritoryTopology): Atlas {
           whole: wholeOf(properties),
           inEmpire: Boolean(properties.empire),
           color: PALETTE[properties.color!],
+          index,
         },
         geometry,
       }
