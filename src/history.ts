@@ -45,9 +45,3 @@ export function toPeriods(territories: Territory[]): Period[] {
   if (year <= LAST_YEAR) periods.push({ from: year, to: LAST_YEAR, territories: [] })
   return periods
 }
-
-export const wikipediaUrl = (page: string) =>
-  // One row holds an address on another Wikipedia instead of a page title.
-  page.includes('wikipedia.org/')
-    ? `https://${page}`
-    : `https://en.wikipedia.org/wiki/${encodeURIComponent(page.replaceAll(' ', '_'))}`

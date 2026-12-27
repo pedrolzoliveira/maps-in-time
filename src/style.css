@@ -135,6 +135,26 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 .dispute dt { color: #5d5f5c; }
 .dispute dd { margin: 0; }
 
+.summary, .preview { flex: none; }
+.preview { display: flow-root; margin-top: 0.75rem; }
+.preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 11rem;
+  object-fit: contain;
+  background: #f1eee4;
+  border-radius: 4px;
+}
+.preview .text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+#panel .credit { font-size: 0.8125rem; color: #5d5f5c; }
+#panel .credit a { color: inherit; }
+/* Next to the text about a dispute, a small image leaves room for the list. */
+.summary:has(.dispute) + .preview img { float: left; width: 7rem; margin: 0.25rem 0.75rem 0.25rem 0; }
+.summary:has(.dispute) + .preview.loading { min-height: 11rem; }
+/* Holds the space of a typical preview, so that the list below doesn't jump. */
+.preview.loading { min-height: 20rem; }
+
 .periods { position: relative; flex: 1 0 9rem; overflow-y: auto; margin: 0 -0.5rem; padding: 0 0 1rem; list-style: none; }
 .periods button {
   display: grid;
@@ -170,6 +190,9 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
   #panel { width: auto; height: 42dvh; border-left: 0; border-top: 1px solid var(--line); }
   #panel .content { padding-top: 0.75rem; }
   #panel h3 { margin: 0.75rem 0 0.25rem; }
+  .preview img { float: left; width: 6rem; max-height: 6rem; margin: 0.25rem 0.75rem 0.25rem 0; }
+  .preview .text { -webkit-line-clamp: 4; }
+  .preview.loading { min-height: 9rem; }
   #timeline { flex-direction: column; align-items: stretch; gap: 0.25rem; padding: 0.5rem 1rem 0.75rem; }
   .controls { justify-content: center; }
   .track { flex: none; }

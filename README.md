@@ -70,6 +70,9 @@ Borders come from [Cliopatria](https://github.com/Seshat-Global-History-Databank
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplified for this project.
 See [data/README.md](data/README.md) for the changes, the known limits, and how to rebuild the file.
 
+The previews in the panel are loaded from Wikipedia in the visitor's browser. Their text is under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and each image has its own license, linked below it.
+
 ---
 
 ## License

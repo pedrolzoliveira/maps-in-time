@@ -1,23 +1,10 @@
 import type { Dispute } from '../data/disputes.ts'
-import { type Period, wikipediaUrl } from './history.ts'
+import { create, externalLink } from './dom.ts'
+import type { Period } from './history.ts'
+import { createPreview } from './preview.ts'
 import { formatRange } from './timeline.ts'
 
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
-
-function create<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') {
-  const node = document.createElement(tag)
-  node.className = className
-  node.textContent = text
-  return node
-}
-
-function externalLink(text: string, url: string) {
-  const link = create('a', '', text)
-  link.href = url
-  link.target = '_blank'
-  link.rel = 'noreferrer'
-  return link
-}
 
 function describe({ name, heldBy, claimedBy, note, sources }: Dispute) {
   const box = create('div', 'dispute')
@@ -40,15 +27,23 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
   close.type = 'button'
   close.setAttribute('aria-label', 'Close')
   close.addEventListener('click', onClose)
-  content.append(summary, create('h3', '', 'Who held this place'), list)
+  const preview = createPreview(() => scrollToCurrent())
+  content.append(summary, preview.root, create('h3', '', 'Who held this place'), list)
   root.replaceChildren(close, content)
 
   let periods: Period[] = []
   let current: Period | undefined
 
+  function scrollToCurrent() {
+    const button = list.querySelector<HTMLElement>('[aria-current]')
+    // Scrolling only the list, because scrollIntoView can move the whole page on a phone.
+    if (button) list.scrollTop = button.offsetTop - list.clientHeight / 2
+  }
+
   function summarize(period: Period, year: number, dispute?: Dispute) {
     const extra = dispute ? [describe(dispute)] : []
     const territory = period.territories.find(({ from, to }) => from <= year && year <= to)
+    preview.show(territory?.wiki)
     if (!territory) {
       summary.replaceChildren(
         create('h2', '', dispute?.name ?? 'No state on record'),
@@ -57,11 +52,10 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       )
       return
     }
-    const { name, memberOf = [], wiki } = territory
+    const { name, memberOf = [] } = territory
     summary.replaceChildren(create('h2', '', name), create('p', 'dates', formatRange(period.from, period.to)))
     const empires = memberOf.map(withoutParentheses).filter((empire) => empire !== name)
     if (empires.length) summary.append(create('p', '', `Part of: ${empires.join(', ')}`))
-    if (wiki) summary.append(externalLink('Read about it on Wikipedia', wikipediaUrl(wiki)))
     summary.append(...extra)
   }
 
@@ -94,14 +88,13 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       if (period === current) return
       current = period
       list.querySelector('[aria-current]')?.removeAttribute('aria-current')
-      const button = list.children[index].firstElementChild as HTMLElement
-      button.setAttribute('aria-current', 'true')
-      // Scrolling only the list, because scrollIntoView can move the whole page on a phone.
-      list.scrollTop = button.offsetTop - list.clientHeight / 2
+      list.children[index].firstElementChild!.setAttribute('aria-current', 'true')
+      scrollToCurrent()
     },
 
     close() {
       periods = []
+      preview.show()
       root.hidden = true
     },
   }
