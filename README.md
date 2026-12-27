@@ -10,7 +10,7 @@ The project focuses on representing **historical states of the world map** using
 
 Maps in Time allows users to explore geographic territories across different points in time.
 
-For a given day, the map displays:
+For a given year, the map displays:
 
 * Territorial boundaries
 * Which entities exercised control
@@ -45,6 +45,14 @@ It represents the data as provided.
 
 ---
 
+## Data
+
+Borders come from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplified for this project.
+See [data/README.md](data/README.md) for the changes, the known limits, and how to rebuild the file.
+
+---
+
 ## License
 
-MIT License.
+MIT License for the code. The border data keeps its own license, described above.
