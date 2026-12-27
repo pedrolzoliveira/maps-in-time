@@ -94,6 +94,19 @@ the chosen year. Clicking one goes to it.
 
 ---
 
+## Wars
+
+The search box also finds wars, by name or by another name such as "WW2". The **Wars** button lists those of the chosen
+year and the best known ones. Choosing a war plays the map through its years, plus one before and one after. Each year shows:
+
+* What the Wikipedia article says about that year, in its own words
+* The battles and other events of the year, also marked on the map
+* The states that are known to have taken part
+
+The borders change once a year, so the map shows land that changed hands, not the front lines.
+
+---
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org/) 22.18 or newer and [Git](https://git-scm.com/).
@@ -132,7 +145,7 @@ Borders come from [Cliopatria](https://github.com/Seshat-Global-History-Databank
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplified for this project.
 See [data/README.md](data/README.md) for the changes, the known limits, and how to rebuild the file.
 
-The previews in the panel are loaded from Wikipedia in the visitor's browser. Their text is under
+The previews in the panel, and what a war's page says about each year, are loaded from Wikipedia in the visitor's browser. Their text is under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and each image has its own license, linked below it.
 
 ---

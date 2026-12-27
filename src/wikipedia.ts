@@ -1,3 +1,5 @@
+import { type Passage, toChronicle } from './chronicle.ts'
+
 export interface Preview {
   title: string
   /** The first paragraph of the article. */
@@ -37,6 +39,12 @@ export function previewUrl(page: string): string {
   })
   return `https://${host}/w/api.php?${query}`
 }
+
+/** Asks for the text of a whole article, with its headings. */
+export const articleTextUrl = (title: string) =>
+  `https://en.wikipedia.org/w/api.php?${new URLSearchParams({
+    action: 'query', format: 'json', formatversion: '2', origin: '*', redirects: '1', prop: 'extracts', explaintext: '1', titles: title,
+  })}`
 
 interface Answer {
   query?: {
@@ -82,4 +90,18 @@ export async function loadPreview(page: string, signal: AbortSignal): Promise<Pr
   const preview = readPreview(await response.json(), locate(page).host)
   loaded.set(page, preview)
   return preview
+}
+
+const texts = new Map<string, string>()
+
+/** What the article about a war says about each year. */
+export async function loadChronicle(title: string, years: number[], signal: AbortSignal): Promise<Map<number, Passage[]>> {
+  let text = texts.get(title)
+  if (text === undefined) {
+    const response = await fetch(articleTextUrl(title), { signal })
+    if (!response.ok) throw new Error(`Wikipedia answered ${response.status}`)
+    text = ((await response.json()) as Answer).query?.pages?.[0]?.extract ?? ''
+    texts.set(title, text)
+  }
+  return toChronicle(text, years)
 }

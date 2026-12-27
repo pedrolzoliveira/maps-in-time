@@ -35,18 +35,23 @@ export interface Address {
   state?: string
   /** How the state is followed through time, if it is. */
   view?: View
+  /** The title of the war that is shown. */
+  war?: string
 }
 
 export type View = 'map' | 'tree' | 'succession'
 
 /** A year and, if one is selected, a state or a place: "1800", "1800:Qing Dynasty", "1800:Qing Dynasty/tree"
- * or "1800@13.4,52.5". */
-export function formatAddress({ year, place, state, view }: Address & { year: number }): string {
+ * or "1800@13.4,52.5". A war comes before all of these: "1942/World War II". */
+export function formatAddress({ year, place, state, view, war }: Address & { year: number }): string {
+  if (war) return `${year}/${war}`
   if (state) return `${year}:${state}${view ? `/${view}` : ''}`
   return place ? `${year}@${place.map((value) => Number(value.toFixed(3))).join(',')}` : String(year)
 }
 
 export function parseAddress(address: string): Address {
+  const [, warYear, war] = /^([^:@/]+)\/(.+)$/.exec(address) ?? []
+  if (war) return { year: parseYear(warYear), war }
   const colon = address.indexOf(':')
   if (colon !== -1) {
     // Only these views count, because a few names have a slash in them.

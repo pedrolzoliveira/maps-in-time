@@ -96,6 +96,27 @@ public domain (CC0). They are made by volunteers, so some are missing or debatab
 
 `npm run data:succession` reads the links again.
 
+## Wars
+
+`public/data/wars.json` lists the wars and `public/data/war-events.json` what happened in them, both from
+[Wikidata](https://www.wikidata.org) (CC0). `npm run data:wars` reads them again, which takes several minutes because
+the service limits how much one computer can ask.
+
+- Wars are items of any kind of war in Wikidata, and armed conflicts, rebellions and invasions, that have an
+  article in the English Wikipedia and a known year. `wars.ts` lists the kinds,
+  and two revolutions that were wars.
+- Events are battles, sieges, campaigns, treaties and the like that Wikidata calls part of a war, or of one of its
+  campaigns. An event whose years don't fit the war is left out.
+- A war without an end date ends with its last event, or is still going on if that was recent.
+- The states that took part come from the war and its battles. A state counts from its first battle to its last. Many are missing.
+  `SAME_STATE` in `wars.ts` matches countries of today with the states on the map, and `AT_WAR` lists by hand who was in the
+  two world wars, year by year.
+- "Best known" means that Wikipedia has an article in the most languages.
+- Dates before 1582 are in the Julian calendar, as in history books.
+
+What an article says about each year is not stored. `src/chronicle.ts` picks the sentences that name the year when a
+visitor opens the war. A sentence can name a year without being about the war itself.
+
 ## Rebuilding
 
 ```sh

@@ -27,12 +27,13 @@ body {
   place-self: start;
   position: relative;
   z-index: 3;
-  width: min(20rem, 100% - 1.5rem);
+  width: min(24rem, 100% - 1.5rem);
   margin: 0.75rem;
 }
+#search { display: flex; gap: 0.5rem; }
 #search input {
-  display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 2.75rem;
   padding: 0 0.75rem;
   border: 1px solid var(--line);
@@ -42,6 +43,8 @@ body {
   font: inherit;
   font-size: 1.0625rem;
 }
+#wars { flex: none; padding: 0 0.75rem; border: 1px solid var(--line); background: var(--paper); font-size: 1.0625rem; }
+#wars[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: 700; }
 #search input::placeholder { color: #5d5f5c; opacity: 1; }
 #search p { margin: 0; }
 #results, #search p:not(:empty) {
@@ -344,6 +347,28 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 .parts .more { height: 2.25rem; font-size: 1rem; }
 .lineage .more, .parts .more { padding: 0 0.5rem; margin-left: -0.5rem; color: var(--accent); }
 
+/* The panel shows a state or a place, the list of wars, or one war. */
+#panel .wars, #panel .war { display: none; }
+#panel[data-view='list'] .wars, #panel[data-view='story'] .war { display: flex; }
+#panel:is([data-view='list'], [data-view='story']) .content:not(.wars, .war) { display: none; }
+#panel .wars > *, #panel .war > * { flex: none; }
+#panel .content > .tip:last-child { padding-bottom: 1rem; }
+.wars input { height: 2.75rem; margin-top: 0.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+.wars .relatives button, .war .relatives button { height: auto; min-height: 2.25rem; font-size: 1rem; line-height: 1.2; }
+.wars .alias { display: block; font-size: 0.875rem; color: #5d5f5c; }
+.wars .more, .war .more { height: 2.25rem; margin-left: -0.5rem; padding: 0 0.5rem; color: var(--accent); font-size: 1rem; }
+.war .relatives .more { width: auto; margin-left: 0; }
+.war .relatives [aria-expanded='true'] { font-weight: 700; }
+.war .relatives .preview { margin: 0 0.5rem 0.5rem; }
+/* A small picture leaves room for what happened in the year. */
+.war .preview img { float: left; width: 7rem; margin: 0.25rem 0.75rem 0.25rem 0; }
+.war .preview.loading { min-height: 9rem; }
+.war .year { margin-top: 1rem; border-top: 1px solid var(--line); }
+#panel .war .year > h3 { margin-top: 0.75rem; font: 500 1.5rem/1.15 'Alegreya', serif; }
+.passages ul { margin: 0; padding: 0; list-style: none; }
+.passages li { margin: 0.5rem 0; }
+#panel .back { align-self: start; flex: none; height: 2.25rem; margin: -0.5rem 2.5rem 0.25rem -0.5rem; padding: 0 0.5rem; color: var(--accent); font-size: 1rem; text-align: left; }
+
 #tree { grid-area: 1 / 1; z-index: 2; min-width: 0; min-height: 0; overflow: auto; background: #f1eee4; padding-top: 4rem; }
 #tree .canvas { position: relative; margin: auto; }
 #tree svg { position: absolute; inset: 0; }
@@ -379,6 +404,11 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
   #keys:has(#claimed-key:not([hidden]), #no-key:not([hidden])) { margin-bottom: 3rem; }
   #lands { grid-area: 3 / 1; height: 42dvh; border-width: 1px 0 0; border-radius: 0; }
   #corner:has(#lands:not([hidden])) ~ #panel { display: none; }
+  /* What happened in the year comes first, so that it can be read while the war plays. */
+  #panel .war .year { order: 1; margin-top: 0; border-top: 0; }
+  #panel .war .year > h3 { margin-top: 0.25rem; }
+  #panel .war > .preview { order: 2; margin-top: 1rem; }
+  #panel .war > .tip { order: 3; }
   #panel h3 { margin: 0.75rem 0 0.25rem; }
   .preview img { float: left; width: 6rem; max-height: 6rem; margin: 0.25rem 0.75rem 0.25rem 0; }
   .preview .text { -webkit-line-clamp: 4; }
@@ -386,7 +416,7 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
   #timeline { flex-direction: column; align-items: stretch; gap: 0.25rem; padding: 0.5rem 1rem 0.75rem; }
   .controls { justify-content: center; }
   .track { flex: none; }
-  #ticks span:nth-child(4), #ticks span:nth-child(6) { display: none; }
+  #ticks:not(.of-war) span:nth-child(4), #ticks:not(.of-war) span:nth-child(6) { display: none; }
   /* Pinching zooms on a phone, and the credit needs the space. */
   .maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out { display: none !important; }
 }

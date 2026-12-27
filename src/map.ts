@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { feature } from 'topojson-client'
 import type { MultiPolygon, Polygon } from 'geojson'
+import type { WarEvent } from '../scripts/data/warlist.ts'
 import type { Topology } from 'topojson-specification'
 import landUrl from 'world-atlas/land-50m.json?url'
 import { isOnLand, unwrapLand } from './land.ts'
@@ -42,6 +43,8 @@ function dots(color: [number, number, number, number]): ImageData {
 
 const LABEL_FONT = 'Alegreya Sans'
 const LONG_PRESS_MS = 500
+/** Only the best known events of a year are named, so that the names of the states stay readable. */
+const MOST_NAMED = 12
 
 type Place = [number, number]
 
@@ -62,6 +65,8 @@ export interface WorldMap {
   outline(land?: Polygon | MultiPolygon): void
   /** Keeps these states and empires in full color and fades the rest. */
   spotlight(names: string[]): void
+  /** Marks where battles and other events happened, or removes the marks. */
+  events(list?: WarEvent[]): void
   /** Moves the map to show a box. */
   goTo(box: Box): void
 }
@@ -88,6 +93,8 @@ export async function createMap(
   onClick: (place: Place) => void,
   /** A right click, or a long press on a touch screen. */
   onPlace: (place: Place) => void,
+  /** A click on the mark of an event. */
+  onEvent: (event: WarEvent) => void,
 ): Promise<WorldMap> {
   const [land] = await Promise.all([
     fetch(landUrl).then((response) => response.json() as Promise<Topology>),
@@ -118,6 +125,7 @@ export async function createMap(
         occupied: { type: 'geojson', data: EMPTY },
         occupiedLabels: { type: 'geojson', data: EMPTY },
         outline: { type: 'geojson', data: EMPTY },
+        events: { type: 'geojson', data: EMPTY },
       },
       layers: [
         { id: 'sea', type: 'background', paint: { 'background-color': '#dbe4e6' } },
@@ -218,9 +226,46 @@ export async function createMap(
           },
           paint: { 'text-color': '#2b2f33', 'text-halo-color': 'rgba(251, 250, 245, 0.75)', 'text-halo-width': 1.2 },
         },
+        {
+          id: 'events',
+          type: 'circle',
+          source: 'events',
+          layout: { 'circle-sort-key': ['get', 'fame'] },
+          paint: {
+            'circle-color': '#a3271b',
+            'circle-radius': ['interpolate', ['linear'], ['get', 'fame'], 1, 3.5, 60, 7],
+            'circle-stroke-color': '#fbfaf5',
+            'circle-stroke-width': 1.5,
+          },
+        },
+        {
+          id: 'event-names',
+          type: 'symbol',
+          source: 'events',
+          filter: ['get', 'named'],
+          layout: {
+            'text-field': ['get', 'title'],
+            'text-font': [LABEL_FONT],
+            'text-size': 13,
+            'text-max-width': 9,
+            'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+            'text-radial-offset': 0.7,
+            'text-justify': 'auto',
+            'symbol-sort-key': ['-', 0, ['get', 'fame']],
+          },
+          paint: { 'text-color': '#7c1c12', 'text-halo-color': 'rgba(251, 250, 245, 0.95)', 'text-halo-width': 1.6 },
+        },
       ],
     },
   })
+  /** The events on the map, which their marks refer to by position. */
+  let events: WarEvent[] = []
+  const eventAt = ({ x, y }: maplibregl.Point) => {
+    const near: [maplibregl.PointLike, maplibregl.PointLike] = [[x - 6, y - 6], [x + 6, y + 6]]
+    // The best known one is drawn on top, and comes first here too.
+    const mark = map.getLayer('events') && map.queryRenderedFeatures(near, { layers: ['events'] })[0]
+    return mark && events[mark.properties.index]
+  }
   map.touchZoomRotate.disableRotation()
   map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: CREDIT }), 'top-right')
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
@@ -228,6 +273,9 @@ export async function createMap(
   // Small territories have no room for a name, so pointing at one shows it.
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 })
   const showName = (event: maplibregl.MapMouseEvent) => {
+    const happened = eventAt(event.point)
+    map.getCanvas().style.cursor = happened ? 'pointer' : ''
+    if (happened) return popup.setLngLat(event.lngLat).setText(happened.title).addTo(map)
     const under = map.queryRenderedFeatures(event.point, { layers: ['territories', 'disputes', 'occupied', 'claims'] })
     const { name, whole } = under.find(({ layer }) => layer.id === 'territories')?.properties ?? {}
     const territory = name === whole ? name : `${name} (${whole})`
@@ -272,7 +320,9 @@ export async function createMap(
   })
   map.on('click', (event) => {
     // Lifting the finger after a long press can also count as a click, which would replace the place just picked.
-    if (!pressed) onClick(toPlace(event))
+    const happened = eventAt(event.point)
+    if (!pressed && happened) onEvent(happened)
+    else if (!pressed) onClick(toPlace(event))
     pressed = false
   })
   map.on('mouseout', () => popup.remove())
@@ -379,6 +429,16 @@ export async function createMap(
     },
     spotlight(names) {
       fade(names, 0.15, 0.35)
+    },
+    events(list = []) {
+      events = list
+      const least = list.map(({ fame }) => fame).sort((a, b) => b - a)[MOST_NAMED - 1] ?? 0
+      source('events').setData({
+        type: 'FeatureCollection',
+        features: list.flatMap(({ title, place, fame }, index) =>
+          place ? [{ type: 'Feature' as const, properties: { title, fame, index, named: fame >= least }, geometry: { type: 'Point' as const, coordinates: place } }] : [],
+        ),
+      })
     },
     goTo(box) {
       // The panel may have just opened, so the map has to learn its new size first.

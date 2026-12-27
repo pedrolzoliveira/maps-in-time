@@ -1,13 +1,18 @@
 import { create } from './dom.ts'
-import type { Entry, Result } from './search.ts'
-import { formatRange } from './timeline.ts'
 
-/** A text box that lists matching states while typing. */
-export function createSearchBox(root: HTMLElement, search: (query: string) => Result[], onPick: (entry: Entry) => void) {
+export interface Suggestion {
+  name: string
+  range: string
+  hint?: string
+  onPick: () => void
+}
+
+/** A text box that lists matching states and wars while typing. */
+export function createSearchBox(root: HTMLElement, search: (query: string) => Suggestion[]) {
   const input = root.querySelector('input')!
   const list = root.querySelector('ul')!
   const message = root.querySelector('p')!
-  let results: Result[] = []
+  let results: Suggestion[] = []
   let active = 0
 
   function activate(index: number) {
@@ -26,21 +31,21 @@ export function createSearchBox(root: HTMLElement, search: (query: string) => Re
   }
 
   function pick(index: number) {
-    const { entry } = results[index]
+    const { onPick } = results[index]
     input.value = ''
     // Leaving the box also puts away the keyboard on a phone.
     input.blur()
-    onPick(entry)
+    onPick()
   }
 
-  function render(shown: Result[]) {
+  function render(shown: Suggestion[]) {
     results = shown
     list.replaceChildren(
-      ...results.map(({ entry, hint }, index) => {
+      ...results.map(({ name, range, hint }, index) => {
         const option = create('li', '')
         option.id = `result-${index}`
         option.role = 'option'
-        option.append(create('span', 'name', entry.name), create('span', 'range', formatRange(entry.from, entry.to)))
+        option.append(create('span', 'name', name), create('span', 'range', range))
         if (hint) option.append(create('span', 'hint', hint))
         option.addEventListener('click', () => pick(index))
         return option
