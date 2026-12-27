@@ -153,15 +153,16 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 
 .place { width: 14px; height: 14px; border: 3px solid var(--paper); border-radius: 50%; background: var(--ink); }
 
-.maplibregl-popup-content {
+/* #map makes these win over MapLibre's own styles, which load later. */
+#map .maplibregl-popup-content {
   padding: 0.3rem 0.6rem;
   border-radius: 4px;
   background: var(--ink);
   color: var(--paper);
   font: 500 1rem/1.3 'Alegreya Sans', sans-serif;
 }
-.maplibregl-popup { pointer-events: none; }
-.maplibregl-popup-tip { display: none; }
+#map .maplibregl-popup { pointer-events: none; }
+#map .maplibregl-popup-tip { display: none; }
 #map .maplibregl-ctrl-attrib { font: 500 1rem/1.4 'Alegreya Sans', sans-serif; font-size: 0.8125rem; }
 
 @media (max-width: 700px) {
