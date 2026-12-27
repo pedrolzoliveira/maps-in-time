@@ -1,0 +1,36 @@
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
+import mapshaper from 'mapshaper'
+import { transform } from './transform.ts'
+
+const SOURCE = 'data/raw/cliopatria.geojson'
+const OUTPUT = 'public/data/territories.topo.json'
+
+if (!existsSync(SOURCE)) {
+  console.error(`${SOURCE} is missing. See data/README.md for how to download it.`)
+  process.exit(1)
+}
+
+const { territories, composites, rejected } = transform(JSON.parse(await readFile(SOURCE, 'utf8')))
+if (rejected.length) {
+  console.error('These rows could not be used:', rejected)
+  process.exit(1)
+}
+
+// TopoJSON stores each shared border once, across neighbours and across years. That keeps
+// neighbours aligned after simplifying and makes the file about four times smaller than GeoJSON.
+const files = await mapshaper.applyCommands(
+  '-i territories.json snap ' +
+    '-simplify visvalingam weighted interval=2km keep-shapes ' +
+    '-o out.json format=topojson quantization=100000',
+  { 'territories.json': JSON.stringify(territories) },
+)
+const output = files['out.json']
+
+await mkdir('public/data', { recursive: true })
+await writeFile(OUTPUT, output)
+
+const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`
+console.log(`${territories.features.length} territories written, ${composites} composites left out`)
+console.log(`${OUTPUT}: ${mb(output.length)}, ${mb(gzipSync(output).length)} gzipped`)

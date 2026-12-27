@@ -1,0 +1,20 @@
+{
+  "name": "maps-in-time",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "data:prepare": "node scripts/data/prepare.ts",
+    "test": "node --test \"scripts/**/*.test.ts\"",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
+    "mapshaper": "^0.8.35",
+    "typescript": "^7.1.2"
+  }
+}
