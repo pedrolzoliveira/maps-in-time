@@ -29,6 +29,7 @@ function stripes(): ImageData {
 }
 
 const LABEL_FONT = 'Alegreya Sans'
+const LONG_PRESS_MS = 500
 
 type Place = [number, number]
 
@@ -36,6 +37,8 @@ export interface WorldMap {
   draw(snapshot: Snapshot, year: number): void
   /** Marks a place, or removes the mark. */
   mark(place?: Place): void
+  /** Makes one state stand out, or none. The place is kept in view when the map gets smaller. */
+  highlight(name?: string, place?: Place): void
   /** Moves the map to show a box. */
   goTo(box: Box): void
 }
@@ -43,6 +46,8 @@ export interface WorldMap {
 export async function createMap(
   container: string,
   disputes: Disputes,
+  onClick: (place: Place) => void,
+  /** A right click, or a long press on a touch screen. */
   onPlace: (place: Place) => void,
 ): Promise<WorldMap> {
   const [land] = await Promise.all([
@@ -78,6 +83,14 @@ export async function createMap(
           source: 'borders',
           layout: { 'line-join': 'round' },
           paint: { 'line-color': '#fbfaf5', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 2] },
+        },
+        {
+          id: 'highlight',
+          type: 'line',
+          source: 'borders',
+          filter: ['==', ['get', 'name'], ''],
+          layout: { 'line-join': 'round' },
+          paint: { 'line-color': '#2b2f33', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.4, 6, 3] },
         },
         {
           id: 'names',
@@ -116,9 +129,39 @@ export async function createMap(
     else popup.remove()
   }
   map.on('mousemove', showName)
-  map.on('click', ({ lngLat }) => {
+  const toPlace = ({ lngLat }: { lngLat: maplibregl.LngLat }): Place => {
     const { lng, lat } = lngLat.wrap()
-    onPlace([lng, lat])
+    return [lng, lat]
+  }
+  // iPhones have no event for a long press, so it is timed here.
+  let press: number | undefined
+  let pressed = false
+  const cancelPress = () => {
+    clearTimeout(press)
+    press = undefined
+  }
+  map.on('touchstart', (event) => {
+    cancelPress()
+    pressed = false
+    if (event.points.length > 1) return
+    press = window.setTimeout(() => {
+      press = undefined
+      pressed = true
+      onPlace(toPlace(event))
+    }, LONG_PRESS_MS)
+  })
+  for (const type of ['touchend', 'touchcancel', 'movestart'] as const) map.on(type, cancelPress)
+  map.on('contextmenu', (event) => {
+    event.preventDefault()
+    // Android sends this for a long press.
+    if (press !== undefined) pressed = true
+    cancelPress()
+    onPlace(toPlace(event))
+  })
+  map.on('click', (event) => {
+    // Lifting the finger after a long press can also count as a click, which would replace the place just picked.
+    if (!pressed) onClick(toPlace(event))
+    pressed = false
   })
   map.on('mouseout', () => popup.remove())
 
@@ -133,10 +176,10 @@ export async function createMap(
   const dot = document.createElement('div')
   dot.className = 'place'
   const marker = new maplibregl.Marker({ element: dot })
-  let marked: Place | undefined
-  // Opening the panel makes the map smaller, which can push the marked place out of view.
+  let kept: Place | undefined
+  // Opening the panel makes the map smaller, which can push the selected place out of view.
   map.on('resize', () => {
-    if (marked && !map.isMoving() && !map.getBounds().contains(marked)) map.easeTo({ center: marked })
+    if (kept && !map.isMoving() && !map.getBounds().contains(kept)) map.easeTo({ center: kept })
   })
 
   return {
@@ -147,9 +190,17 @@ export async function createMap(
       source('labels').setData(labels)
     },
     mark(place) {
-      marked = place
+      kept = place
       if (place) marker.setLngLat(place).addTo(map)
       else marker.remove()
+    },
+    highlight(name, place) {
+      kept = place
+      const fade = (others: number): maplibregl.ExpressionSpecification | number =>
+        name ? ['case', ['==', ['get', 'name'], name], 1, others] : 1
+      map.setPaintProperty('territories', 'fill-opacity', fade(0.3))
+      map.setPaintProperty('names', 'text-opacity', fade(0.55))
+      map.setFilter('highlight', ['==', ['get', 'name'], name ?? ''])
     },
     goTo(box) {
       // The panel may have just opened, so the map has to learn its new size first.

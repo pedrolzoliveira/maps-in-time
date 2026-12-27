@@ -26,8 +26,10 @@ test('every formatted year can be read back', () => {
   for (const year of [-3400, -1, 1, 999, 1000, 2024]) assert.equal(parseYear(formatYear(year)), year)
 })
 
-test('an address keeps the year and place', () => {
-  assert.deepEqual(parseAddress(formatAddress(-500, [13.4, 52.5])), { year: -500, place: [13.4, 52.5] })
-  assert.deepEqual(parseAddress(formatAddress(1800)), { year: 1800, place: undefined })
+test('an address keeps the year and the selected place or state', () => {
+  for (const address of [{ year: -500, place: [13.4, 52.5] as [number, number] }, { year: 1800, state: 'Qing Dynasty' }])
+    assert.deepEqual(parseAddress(formatAddress(address)), address)
+  assert.deepEqual(parseAddress(formatAddress({ year: 1800 })), { year: 1800, place: undefined })
+  assert.deepEqual(parseAddress('1800:'), { year: 1800, state: undefined })
   for (const bad of ['1800@', '1800@1', '1800@500,2', '1800@a,b', '1800@1,2,3']) assert.equal(parseAddress(bad).place, undefined)
 })

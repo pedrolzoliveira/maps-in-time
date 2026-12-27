@@ -2,7 +2,7 @@ import type { Dispute } from '../data/disputes.ts'
 import { create, externalLink } from './dom.ts'
 import type { Period } from './history.ts'
 import { createPreview } from './preview.ts'
-import { formatRange } from './timeline.ts'
+import { formatRange, formatYear } from './timeline.ts'
 
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
 
@@ -17,7 +17,17 @@ function describe({ name, heldBy, claimedBy, note, sources }: Dispute) {
   return box
 }
 
-/** The story of one place: who holds it in the chosen year, and everyone who held it before and after. */
+/** What the panel is about when a state is selected instead of a place. */
+export interface StateView {
+  name: string
+  /** Switches to the story of a place in the state. Missing if the state came from a link. */
+  onPlace?: () => void
+}
+
+/**
+ * The story of one place: who holds it in the chosen year, and everyone who held it before and after.
+ * Or of one state: what it is, and the years it is on the map.
+ */
 export function createPanel(root: HTMLElement, onYear: (year: number) => void, onClose: () => void) {
   const content = create('div', 'content')
   const summary = create('div', 'summary')
@@ -28,9 +38,19 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
   close.setAttribute('aria-label', 'Close')
   close.addEventListener('click', onClose)
   const preview = createPreview(() => scrollToCurrent())
-  content.append(summary, preview.root, create('h3', '', 'Who held this place'), list)
+  const heading = create('h3', '')
+  const placeButton = create('button', 'to-place', 'Who held this spot over time?')
+  placeButton.type = 'button'
+  placeButton.addEventListener('click', () => state?.onPlace?.())
+  const tip = create('p', 'tip')
+  tip.append(
+    create('span', 'mouse', 'You can also right-click any spot on the map.'),
+    create('span', 'touch', 'You can also press and hold any spot on the map.'),
+  )
+  content.append(summary, preview.root, placeButton, tip, heading, list)
   root.replaceChildren(close, content)
 
+  let state: StateView | undefined
   let periods: Period[] = []
   let current: Period | undefined
 
@@ -38,6 +58,11 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     const button = list.querySelector<HTMLElement>('[aria-current]')
     // Scrolling only the list, because scrollIntoView can move the whole page on a phone.
     if (button) list.scrollTop = button.offsetTop - list.clientHeight / 2
+  }
+
+  function summarizeAbsent(name: string, year: number) {
+    preview.show(periods[0].territories[0].wiki)
+    summary.replaceChildren(create('h2', '', name), create('p', 'dates', `Not on the map in ${formatYear(year)}`))
   }
 
   function summarize(period: Period, year: number, dispute?: Dispute) {
@@ -60,17 +85,18 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
   }
 
   return {
-    open(next: Period[]) {
+    open(next: Period[], view?: StateView) {
       periods = next
+      state = view
+      heading.textContent = state ? 'Years on the map' : 'Who held this place'
+      placeButton.hidden = tip.hidden = !state?.onPlace
       current = undefined
       list.replaceChildren(
         ...periods.map((period) => {
           const button = create('button', period.name ? '' : 'gap')
           button.type = 'button'
-          button.append(
-            create('span', 'range', formatRange(period.from, period.to)),
-            create('span', '', period.name ?? 'No state on record'),
-          )
+          button.append(create('span', 'range', formatRange(period.from, period.to)))
+          if (!state) button.append(create('span', '', period.name ?? 'No state on record'))
           button.addEventListener('click', () => onYear(period.from))
           const item = create('li', '')
           item.append(button)
@@ -82,12 +108,13 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
 
     update(year: number, dispute?: Dispute) {
       const index = periods.findIndex(({ from, to }) => from <= year && year <= to)
-      if (index === -1) return
-      const period = periods[index]
-      summarize(period, year, dispute)
+      const period: Period | undefined = periods[index]
+      if (period) summarize(period, year, dispute)
+      else if (state) summarizeAbsent(state.name, year)
       if (period === current) return
       current = period
       list.querySelector('[aria-current]')?.removeAttribute('aria-current')
+      if (!period) return
       list.children[index].firstElementChild!.setAttribute('aria-current', 'true')
       scrollToCurrent()
     },

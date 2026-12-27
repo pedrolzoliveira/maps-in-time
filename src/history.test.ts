@@ -5,7 +5,7 @@ import type { Territory } from '../scripts/data/transform.ts'
 import { contains, prefer, toPeriods } from './history.ts'
 import { atlas } from './territories.ts'
 
-const { historyAt } = atlas(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')))
+const { historyAt, historyOf } = atlas(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')))
 const summary = (point: [number, number]) => historyAt(point).map(({ name, from, to }) => [from, to, name])
 
 test('joins rows with the same name and keeps the gaps', () => {
@@ -37,6 +37,12 @@ test('gives the history of real places', () => {
 })
 
 test('open sea has no history', () => assert.deepEqual(historyAt([-30, 0]), []))
+
+test('gives the years a state is on the map', () => {
+  const years = (name: string) => historyOf(name).map(({ from, to }) => [from, to])
+  assert.deepEqual(years('Mexico').slice(-2), [[1868, 1912], [1920, 2024]])
+  assert.deepEqual(years('Atlantis'), [])
+})
 
 test('the preferred state gets the shared years, and the other keeps the rest', () => {
   const row = (name: string, from: number, to: number) => ({ name, from, to }) as Territory

@@ -72,6 +72,8 @@ export interface Atlas {
   /** Everyone who held a place, in order. Empty where no state is ever recorded, such as at sea.
    * Where the data gives a year to two states, it shows the one with the given name. */
   historyAt(place: Position, name?: string): Period[]
+  /** The runs of years when a state is on the map, in order. Empty if the name is unknown. */
+  historyOf(name: string): Period[]
   /** A point inside the largest piece of a territory, and the box around that piece. */
   locate(index: number): { place: [number, number]; box: Box }
 }
@@ -120,6 +122,11 @@ export function atlas(topology: TerritoryTopology): Atlas {
     }
   }
 
+  const historyOf = (name: string) =>
+    toPeriods(geometries.map(({ properties }) => properties).filter((territory) => territory.name === name)).filter(
+      (period) => period.name,
+    )
+
   const locate = (index: number) => {
     const piece = largestPiece(decode(index).border.geometry)
     const lngs = piece[0].map(([lng]) => lng)
@@ -130,5 +137,5 @@ export function atlas(topology: TerritoryTopology): Atlas {
     return { place: [lng, lat] as [number, number], box }
   }
 
-  return { at, historyAt, locate }
+  return { at, historyAt, historyOf, locate }
 }
