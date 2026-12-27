@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { EVENT_KINDS, OTHER_WARS, WAR_KINDS } from '../../data/wars.ts'
+import { EVENT_KINDS, OTHER_WARS, WAR_KINDS, WRONG_DATES } from '../../data/wars.ts'
 import type { TerritoryTopology } from '../../src/territories.ts'
 import { ask, type Row } from './query.ts'
 import { type Item, toWars, whenOf } from './warlist.ts'
@@ -43,7 +43,7 @@ async function addItems(ids: string[]) {
 
 const kinds = [...listOf(await ask([WAR_KINDS.war], kindsOfWar)), ...WAR_KINDS.others]
 await addItems([...new Set([...listOf(await ask(kinds, warsOf)), ...OTHER_WARS])])
-const wars = new Set([...items.values()].filter(({ title }) => title).map(({ id }) => id))
+const wars = new Set([...items.values()].filter(({ id, title }) => title && !WRONG_DATES.includes(id)).map(({ id }) => id))
 console.log(`${items.size} wars and conflicts, ${wars.size} with an article`)
 
 let wanted = [...items.keys()]

@@ -53,7 +53,7 @@ export interface Item {
 
 const DAY_MS = 86_400_000
 /** How far back a war without an end can have its last event and still count as going on. */
-const RECENT = LAST_YEAR - 1
+const RECENT = LAST_YEAR - 2
 const MOST_NAMES = 15
 /** Longer wars than this come from mistakes in the dates. */
 const LONGEST = 800

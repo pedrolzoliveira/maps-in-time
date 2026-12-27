@@ -1,3 +1,5 @@
+import type { DRAWN_AREAS } from './drawn-areas.ts'
+
 /**
  * Land that the border data paints as part of one country although another country's claim to it was still open:
  * wartime occupations, puppet states and the like, since 1900. Written by hand, because the border data does not
@@ -26,8 +28,11 @@ export interface Occupation {
   sources: Source[]
 }
 
-/** A state in the border data in a year, or a country in Natural Earth "today", for borders the data never draws. */
-export type Land = [state: string, year: number | 'today']
+/**
+ * A state in the border data in a year, a country in Natural Earth "today", for borders the data never draws, or an
+ * outline of `drawn-areas.ts`.
+ */
+export type Land = [state: string, year: number | 'today'] | [area: keyof typeof DRAWN_AREAS, year: 'drawn']
 
 export interface Source {
   title: string
@@ -639,7 +644,7 @@ export const OCCUPATIONS: Occupation[] = [
   },
   {
     name: 'Northern Cyprus', owner: 'Cyprus', occupier: 'Turkey', heldBy: ['Turkish Republic of Northern Cyprus'],
-    years: [[1976, 2024]], land: [['Turkish Republic of Northern Cyprus', 1976]],
+    years: [[1976, 2026]], land: [['Turkish Republic of Northern Cyprus', 1976]],
     note: 'Turkey invaded in 1974 after a coup backed by Greece. Turkish Cypriots declared a state here in 1983, which only Turkey recognizes. The UN Security Council called that invalid.',
     sources: [wiki('Northern Cyprus'), wiki('Turkish invasion of Cyprus')],
   },
@@ -663,13 +668,13 @@ export const OCCUPATIONS: Occupation[] = [
   },
   {
     name: 'South Ossetia', owner: 'Georgia', occupier: 'Russia', heldBy: ['Russian-occupied territories'],
-    years: [[1992, 2024]], land: [['Russian-occupied territories', 1992]], box: [40, 40, 48, 45],
+    years: [[1992, 2026]], land: [['Russian-occupied territories', 1992]], box: [40, 40, 48, 45],
     note: 'It broke away from Georgia in a war in 1991 and 1992. Russia has kept troops there and recognized it as a state after its 2008 war with Georgia. Most countries see it as part of Georgia.',
     sources: [wiki('South Ossetia'), wiki('Occupied territories of Georgia')],
   },
   {
     name: 'Transnistria', owner: 'Moldova', relation: 'held with the support of', occupier: 'Russia', heldBy: ['Russian-occupied territories'],
-    years: [[1992, 2024]], land: [['Russian-occupied territories', 1992]], box: [27, 45, 31, 49],
+    years: [[1992, 2026]], land: [['Russian-occupied territories', 1992]], box: [27, 45, 31, 49],
     note: 'It broke away from Moldova in a war in 1992. Russian troops have stayed there since. No UN member recognizes it as a state.',
     sources: [wiki('Transnistria')],
   },
@@ -684,6 +689,43 @@ export const OCCUPATIONS: Occupation[] = [
     years: [[2003, 2004]], land: [['Iraqi Republic', 2002]],
     note: 'A coalition led by the United States invaded in March 2003 and governed until June 2004. Its troops stayed until 2011, with the agreement of the new Iraqi government.',
     sources: [wiki('Occupation of Iraq (2003–2011)')],
+  },
+  ...(
+    [
+      [2022, 2023, 'Ukraine, 2023'],
+      [2024, 2024, 'Ukraine, 2024'],
+      [2025, 2025, 'Ukraine, 2025'],
+      [2026, 2026, 'Ukraine, 2026'],
+    ] as const
+  ).map(([first, last, area]): Occupation => ({
+    name: 'Eastern and southern Ukraine', owner: 'Ukraine', occupier: 'Russia', heldBy: ['Russian Federation'],
+    years: [[first, last]], land: [[area, 'drawn']],
+    except: [['Russian Federation', 2014]],
+    note: 'Russia invaded in February 2022 and declared four regions annexed that September, which the UN General Assembly rejected. Forces backed by Russia had held part of the Donbas since 2014, which this map does not show. With Crimea, Russia held about 19% of Ukraine in December 2026. The front line is drawn by hand for the end of each year and is approximate.',
+    sources: [
+      wiki('Russian-occupied territories of Ukraine'),
+      { title: 'Sounding Maps, December 2026', url: 'https://soundingmaps.com/russia-ukraine-territory-map/' },
+      { title: 'Institute for the Study of War, 24 December 2026', url: 'https://www.criticalthreats.org/analysis/russian-offensive-campaign-assessment-december-24-2026' },
+    ],
+  })),
+  {
+    name: 'Southwestern Syria', owner: 'Syria', occupier: 'Israel', heldBy: ['State of Israel'],
+    years: [[2025, 2026]], land: [['Southwestern Syria, 2025', 'drawn']], except: [['State of Israel', 2024], ['Lebanon', 2024], ['Kingdom of Jordan', 2024]],
+    note: 'When the Syrian government fell in December 2024, Israeli forces moved into the UN buffer zone beside the Golan Heights and beyond it. One estimate is about 400 square kilometers. Israel says it is there for its security, and Syria asks for a return to the line of 1974. The outline is approximate.',
+    sources: [
+      { title: 'Alhurra, 24 December 2026', url: 'https://alhurra.com/en/64002' },
+      wiki('Israeli invasion of Syria (2024–present)'),
+    ],
+  },
+  {
+    name: 'Southern Lebanon', owner: 'Lebanon', occupier: 'Israel', heldBy: ['State of Israel'],
+    years: [[2026, 2026]], land: [['Southern Lebanon, 2026', 'drawn']], except: [['State of Israel', 2024], ['Syrian Arab Republic', 2024]],
+    note: 'Israel invaded in March 2026, during a war with Hezbollah, and holds a strip up to about 10 km deep, which it calls a security zone. Estimates are around 600 square kilometers. The outline is approximate.',
+    sources: [
+      { title: 'Al Jazeera, October 2026', url: 'https://www.aljazeera.com/news/2026/10/14/how-israels-yellow-line-is-reshaping-southern-lebanon' },
+      { title: 'Asharq Al-Awsat, December 2026', url: 'https://english.aawsat.com/features/5355716-israeli-occupied-south-lebanon-edge-un-force-exits-after-decades' },
+      wiki('Israeli occupation of Southern Lebanon (2026)'),
+    ],
   },
 ]
 

@@ -7,6 +7,7 @@ import { OCCUPATIONS, SATELLITES } from '../data/control.ts'
 import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, satelliteIn, satellitesOf, statusOf } from './control.ts'
 import { createLineages } from './lineage.ts'
 import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
+import { LAST_YEAR } from './timeline.ts'
 
 const read = (file: string) => JSON.parse(readFileSync(`public/data/${file}`, 'utf8'))
 const data: TerritoryTopology = read('territories.topo.json')
@@ -75,6 +76,16 @@ test('gives back land that the border data gives to the wrong country', () => {
   assert.equal(holderIn([106.6, 11.3], 1970), 'Republic of Vietnam')
   assert.equal(holderIn([44.3, 33.3], 2010), 'Republic of Iraq')
   assert.equal(holderIn([37.6, 55.7], 1973), USSR)
+})
+
+test('shows what changed in 2025 and 2026, after the border data ends', () => {
+  const [RAQQA, DONETSK, KYIV, KHIAM]: [number, number][] = [[39, 35.95], [37.8, 48], [30.5, 50.4], [35.61, 33.31]]
+  assert.deepEqual([2024, 2025, 2026].map((year) => holderIn(RAQQA, year)), ['Syrian Mujahideen', 'Syrian Arab Republic', 'Syrian Arab Republic'])
+  assert.deepEqual([2021, 2022, 2026].map((year) => statusIn(DONETSK, year)), [undefined, ...Array(2).fill('Eastern and southern Ukraine: occupied by Russia')])
+  assert.equal(holderIn(KYIV, 2026), 'Ukraine')
+  assert.deepEqual([2025, 2026].map((year) => statusIn(KHIAM, year)), [undefined, 'Southern Lebanon: occupied by Israel'])
+  assert.ok(territories.every(({ from, to }) => from <= to && to <= LAST_YEAR))
+  assert.ok(territories.filter(({ to }) => to === LAST_YEAR).length > 150)
 })
 
 test('the greatest extent of a state leaves out land it only occupied', () => {

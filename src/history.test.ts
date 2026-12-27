@@ -13,10 +13,10 @@ test('joins rows with the same name and keeps the gaps', () => {
     { name: 'B', from: 1, to: 1900 },
     { name: 'A', from: -100, to: -51 },
     { name: 'A', from: -50, to: -1 },
-    { name: 'B', from: 1950, to: 2024 },
+    { name: 'B', from: 1950, to: 2026 },
   ])
   assert.deepEqual(periods.map(({ name, from, to }) => [from, to, name]), [
-    [-3400, -101, undefined], [-100, -1, 'A'], [1, 1900, 'B'], [1901, 1949, undefined], [1950, 2024, 'B'],
+    [-3400, -101, undefined], [-100, -1, 'A'], [1, 1900, 'B'], [1901, 1949, undefined], [1950, 2026, 'B'],
   ])
 })
 
@@ -31,16 +31,16 @@ test('gives the history of real places', () => {
   assert.deepEqual(berlin.slice(-3), [
     [1945, 1948, 'Union of Soviet Socialist Republics'],
     [1949, 1990, 'German Democratic Republic'],
-    [1991, 2024, 'Federated Republic of Germany'],
+    [1991, 2026, 'Federated Republic of Germany'],
   ])
-  assert.deepEqual(summary([-99.1, 19.4]).slice(-3), [[1868, 1912, 'Mexico'], [1913, 1919, undefined], [1920, 2024, 'Mexico']])
+  assert.deepEqual(summary([-99.1, 19.4]).slice(-3), [[1868, 1912, 'Mexico'], [1913, 1919, undefined], [1920, 2026, 'Mexico']])
 })
 
 test('open sea has no history', () => assert.deepEqual(historyAt([-30, 0]), []))
 
 test('gives the years a state is on the map', () => {
   const years = (name: string) => historyOf(name).map(({ from, to }) => [from, to])
-  assert.deepEqual(years('Mexico').slice(-2), [[1868, 1912], [1920, 2024]])
+  assert.deepEqual(years('Mexico').slice(-2), [[1868, 1912], [1920, 2026]])
   assert.deepEqual(years('Atlantis'), [])
 })
 

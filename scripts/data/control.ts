@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson'
 import mapshaper from 'mapshaper'
 import { feature } from 'topojson-client'
+import { DRAWN_AREAS } from '../../data/drawn-areas.ts'
 import type { Land, Occupation } from '../../data/control.ts'
 import type { Correction } from '../../data/corrections.ts'
 import { areaOf } from '../../src/geometry.ts'
@@ -68,7 +69,12 @@ function todaysCountry(name: string): Shape {
   return country.geometry
 }
 
-export function landOf(shapes: Feature<Shape, Territory>[], [state, year]: Land): Shape[] {
+export function landOf(shapes: Feature<Shape, Territory>[], land: Land): Shape[] {
+  if (land[1] === 'drawn') {
+    const line = DRAWN_AREAS[land[0]]
+    return [{ type: 'Polygon', coordinates: [[...line, line[0]]] }]
+  }
+  const [state, year] = land
   if (year === 'today') return [todaysCountry(state)]
   const found = shapes.filter(({ properties: { name, from, to } }) => name === state && from <= year && year <= to)
   if (!found.length) throw new Error(`No territory named ${state} in ${year}`)

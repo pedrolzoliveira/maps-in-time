@@ -4,10 +4,20 @@ export const WAR_KINDS = {
   others: ['Q350604', 'Q124734', 'Q467011'], // armed conflict, rebellion, invasion
 }
 
-/** Wars that Wikidata only calls revolutions, which is a kind that also has many peaceful ones. */
+/** Wars that Wikidata only calls something else, such as a revolution or a missile strike. Those kinds also have many events that were not wars. */
 export const OTHER_WARS = [
   'Q689128', // Haitian Revolution
   'Q11264', // Cuban Revolution
+  'Q134379167', // 2025 India–Pakistan conflict
+  'Q134711136', // 2025 Cambodian–Thai border crisis
+  'Q137671016', // 2026 United States intervention in Venezuela
+  'Q138503695', // 2026 Iran war
+  'Q138521081', // 2026 Lebanon war
+]
+
+/** Left out, because Wikidata has a wrong date for them. */
+export const WRONG_DATES = [
+  'Q3119132', // India–Pakistan wars and conflicts, which began in 1947 and not in 2026
 ]
 
 /** Kinds of events that are listed and drawn as part of a war. */

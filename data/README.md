@@ -17,6 +17,33 @@ and say that the data was changed.
 - A few countries that the data paints as part of another one get their land back, such as Czechoslovakia from
   1969 to 1991. `corrections.ts` lists each change and why.
 
+## After 2024
+
+The border data ends in 2024. `npm run data:prepare` carries its last borders forward to `LAST_YEAR` in `src/timeline.ts`,
+and then makes the changes in `recent.ts`, which were looked up by hand. The last year isn't over, so the map says up to
+which day it goes (`LAST_DAY`). Changes so far:
+
+- **Syria, 2025:** the rebels took over the government in December 2024, so their land joins the Syrian Arab Republic. The data paints
+  the Kurdish-led northeast as rebel land too, although it kept its own administration until 2026.
+- **Ukraine, 2022 on:** the land that Russia holds, which the data misses. The front line of each year is in `drawn-areas.ts`. It is drawn by
+  hand past towns that reports name, so it can be 10 km off. The areas come out 3 to 7% below published estimates, partly because
+  the data draws all of Ukraine about 3% too small. Small strips in the Kharkiv and Sumy regions are left out.
+- **Southwestern Syria, 2025 on, and southern Lebanon, 2026:** the strips that Israel holds, also drawn by hand.
+
+Looked at and left out:
+
+- Civil wars where the data draws one country, as it does before 2025: the rival government of the Rapid Support Forces in western
+  Sudan, the Houthis in Yemen, M23 in eastern Congo, Suwayda in Syria, and Mali and Myanmar.
+- Somaliland, which Israel recognized in December 2025. The data has always drawn it as Somalia.
+- Changes too small to see: the border treaty of Kyrgyzstan and Tajikistan of 2025, and land held along the border of Thailand and Cambodia.
+- Land that did not change hands: Greenland, where the agreement of 2026 leaves Danish sovereignty alone, and Alberta,
+  which voted to stay in Canada. Venezuela, Iran and Cuba had crises, but keep the same state on the map.
+- Nauru, which became Naoero in 2026, is not in the data.
+
+To add a year, change `LAST_YEAR` and `LAST_DAY`, extend the years in `recent.ts`, `control.ts`, `disputes.ts` and `empires.ts`,
+and run `npm run data:prepare` and `npm run data:wars`. When a new version of the border data covers these years, change `SOURCE_ENDS` and remove
+what it replaces.
+
 ## Occupied land and satellite states
 
 The border data paints wartime occupations as the occupier's own land and has no field that says otherwise.
@@ -29,8 +56,8 @@ the data. It writes them to `public/data/occupied.topo.json`. So the stripes sho
 be off by a year or more. The notes have the actual dates. To add an occupation, write its entry in `control.ts` and
 run the command again. It warns if the occupier holds none of that land.
 
-Known gaps: land that Hungary and Bulgaria got in 1938 to 1940 by treaty or award is not marked, nor are
-Russian-held parts of Ukraine other than Crimea, which the data does not draw.
+Known gaps: land that Hungary and Bulgaria got in 1938 to 1940 by treaty or award is not marked, nor is the part of the Donbas
+that forces backed by Russia held from 2014 to 2021.
 
 ## Claimed land
 
@@ -104,7 +131,7 @@ the service limits how much one computer can ask.
 
 - Wars are items of any kind of war in Wikidata, and armed conflicts, rebellions and invasions, that have an
   article in the English Wikipedia and a known year. `wars.ts` lists the kinds,
-  and two revolutions that were wars.
+  and a few wars that Wikidata calls something else.
 - Events are battles, sieges, campaigns, treaties and the like that Wikidata calls part of a war, or of one of its
   campaigns. An event whose years don't fit the war is left out.
 - A war without an end date ends with its last event, or is still going on if that was recent.
@@ -134,8 +161,7 @@ npm run data:prepare
   year 0, which does not exist in the BCE/CE calendar, so a year picker should skip it.
 - Borders are approximate, and the data records neither uncertainty nor disputes. For example, Crimea is
   Russian from 2014 and Jerusalem is Israeli from 1967. `disputes.ts` adds seven well-known disputes by hand,
-  but many others are not marked, such as the parts of Ukraine that Russia has held since 2014 and 2022, and
-  Northern Cyprus.
+  but many others are not marked, such as Essequibo, which Venezuela claims from Guyana.
 - Most of Prussia is drawn as "German Confederation" from 1815 to 1867, so Prussia nearly disappears just
   before it unifies Germany.
 - The occupation of Germany is coarse. Berlin is Soviet from 1945 to 1948, and Cologne is American from

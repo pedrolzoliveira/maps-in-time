@@ -50,7 +50,10 @@
       <div class="controls">
         <button type="button" id="play">Play</button>
         <button type="button" id="previous" aria-label="Previous border change">‹</button>
-        <input id="year" aria-label="Year" autocomplete="off" spellcheck="false" enterkeyhint="go" />
+        <span class="year">
+          <input id="year" aria-label="Year" aria-describedby="as-of" autocomplete="off" spellcheck="false" enterkeyhint="go" />
+          <span id="as-of" hidden></span>
+        </span>
         <button type="button" id="next" aria-label="Next border change">›</button>
       </div>
       <div class="track">

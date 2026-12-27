@@ -1,5 +1,7 @@
 export const FIRST_YEAR = -3400
-export const LAST_YEAR = 2024
+export const LAST_YEAR = 2026
+/** The last year isn't over, so the map says how far it goes. */
+export const LAST_DAY = '27 December 2026'
 export const START_YEAR = 1800
 
 /** The calendar goes from 1 BCE straight to 1 CE. */

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { type Disputes, disputeAt } from './disputes.ts'
+import { LAST_YEAR } from './timeline.ts'
 
 const disputes: Disputes = JSON.parse(readFileSync('public/data/disputes.geo.json', 'utf8'))
 const nameAt = (place: [number, number], year: number) => disputeAt(disputes, place, year)?.name
@@ -16,12 +17,12 @@ test('covers well-known places in each dispute', () => {
     'Western Sahara': [[-13, 27.1], [-13, 24]],
     Taiwan: [[121.5, 25], [120.4, 23.1]],
   }
-  for (const [name, points] of Object.entries(places)) for (const place of points) assert.equal(nameAt(place, 2024), name)
+  for (const [name, points] of Object.entries(places)) for (const place of points) assert.equal(nameAt(place, LAST_YEAR), name)
 })
 
 test('leaves the neighbours out', () => {
   for (const place of [[30.5, 50.4], [77.2, 28.6], [34.8, 32.1], [36.3, 33.5], [-8, 31.6]] as [number, number][])
-    assert.equal(nameAt(place, 2024), undefined)
+    assert.equal(nameAt(place, LAST_YEAR), undefined)
 })
 
 test('a dispute only shows in its own years', () => {

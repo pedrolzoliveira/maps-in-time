@@ -6,13 +6,14 @@ import { decodeOccupied, groupOccupied, occupationAt, type OccupiedTopology } fr
 import { type Disputes, disputeAt } from './disputes.ts'
 import { boxOf, claimedLands, disputedLands, occupiedLands, placeIn } from './lands.ts'
 import type { TerritoryTopology } from './territories.ts'
+import { LAST_YEAR } from './timeline.ts'
 
 const read = <T>(file: string): T => JSON.parse(readFileSync(`public/data/${file}`, 'utf8'))
 const disputes = read<Disputes>('disputes.geo.json')
 const territories = read<TerritoryTopology>('territories.topo.json').objects.territories.geometries.map(({ properties }) => properties)
 const occupied = groupOccupied(decodeOccupied(read<OccupiedTopology>('occupied.topo.json')), territories)
 const claims = decodeClaims(read('claims.topo.json'))
-const YEARS = Array.from({ length: 2024 - 1899 + 1 }, (_, i) => 1899 + i)
+const YEARS = Array.from({ length: LAST_YEAR - 1899 + 1 }, (_, i) => 1899 + i)
 
 test('lists each occupied land once, with everyone who occupied it', () => {
   const lands = occupiedLands(occupied, 1942)
@@ -27,7 +28,7 @@ test('lists only what the chosen year has', () => {
   assert.deepEqual(occupiedLands(occupied, 1800), [])
   assert.deepEqual(disputedLands(disputes, 1946), [])
   assert.deepEqual(disputedLands(disputes, 1950).map(({ name }) => name), ['Kashmir', 'Taiwan'])
-  assert.equal(disputedLands(disputes, 2024).length, 7)
+  assert.equal(disputedLands(disputes, LAST_YEAR).length, 7)
 })
 
 test('picking a land leads to a place in it, whatever the year', () => {

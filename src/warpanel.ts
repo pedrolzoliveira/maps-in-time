@@ -3,7 +3,7 @@ import type { War, WarEvent } from '../scripts/data/warlist.ts'
 import type { Passage } from './chronicle.ts'
 import { create, externalLink } from './dom.ts'
 import { createPreview } from './preview.ts'
-import { formatYear, LAST_YEAR } from './timeline.ts'
+import { formatYear, LAST_DAY, LAST_YEAR } from './timeline.ts'
 import { endYear, eventsIn, formatDates, formatEventDates, type FoundWar, isAt } from './wars.ts'
 import { loadChronicle, wikipediaUrl } from './wikipedia.ts'
 
@@ -199,7 +199,7 @@ export function createWarPanel(root: HTMLElement, wars: War[], search: (query: s
       const { war } = shown
       title.textContent = war.title
       const beyond = !war.ongoing && (war.end ?? war.start)[0] > LAST_YEAR
-      dates.textContent = `${formatDates(war)}${war.ongoing || beyond ? `. The borders on this map stop at ${LAST_YEAR}.` : ''}`
+      dates.textContent = `${formatDates(war)}${war.ongoing || beyond ? `. This map goes up to ${LAST_DAY}.` : ''}`
       about.show(war.title)
       story.scrollTop = 0
       chronicle = 'loading'

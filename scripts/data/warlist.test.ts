@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { LAST_YEAR } from '../../src/timeline.ts'
 import { type Item, toWars, whenOf, type When } from './warlist.ts'
 
 const item = (id: string, start?: When, end?: When, parts: string[] = []): [string, Item] => [
@@ -44,7 +45,7 @@ test('the state of the time stands for a country of today', () => {
 })
 
 test('a war with no end goes on if it had a recent battle', () => {
-  const items = new Map([item('War', [2020], undefined, ['A']), item('A', [2024]), item('Old', [1700])])
+  const items = new Map([item('War', [2020], undefined, ['A']), item('A', [LAST_YEAR]), item('Old', [1700])])
   const { wars } = toWars(items, new Set(['War', 'Old']), new Set())
   assert.deepEqual(wars.map(({ ongoing }) => ongoing), [true, undefined])
 })
