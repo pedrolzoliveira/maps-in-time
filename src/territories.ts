@@ -76,37 +76,49 @@ export interface Atlas {
   historyOf(name: string): Period[]
   /** A point inside the largest piece of a territory, and the box around that piece. */
   locate(index: number): { place: [number, number]; box: Box }
+  geometryOf(index: number): Polygon | MultiPolygon
+  /** The box around a whole territory. */
+  boxOf(index: number): Box
 }
 
 export function atlas(topology: TerritoryTopology): Atlas {
   const { geometries } = topology.objects.territories
   // Decoding all 11,504 shapes up front would be slow, so each is decoded when first shown.
-  const decoded = new Map<number, { border: Border; label: Label }>()
+  const decoded = new Map<number, Border>()
+  const labels = new Map<number, Label>()
 
   const decode = (index: number) => {
-    let entry = decoded.get(index)
-    if (!entry) {
+    let border = decoded.get(index)
+    if (!border) {
       const { geometry, properties } = feature(topology, geometries[index]) as Feature<Polygon | MultiPolygon, Territory>
-      const border: Border = {
+      border = {
         type: 'Feature',
         properties: { name: properties.name, color: PALETTE[properties.color!] },
         geometry,
       }
-      entry = { border, label: labelFor(border) }
-      decoded.set(index, entry)
+      decoded.set(index, border)
     }
-    return entry
+    return border
+  }
+
+  const geometryOf = (index: number) => decode(index).geometry
+
+  // Placing a name takes longer than decoding, and only the shapes on the map need one.
+  const labelOf = (index: number) => {
+    let label = labels.get(index)
+    if (!label) labels.set(index, (label = labelFor(decode(index))))
+    return label
   }
 
   let shapeBoxes: Box[] | undefined
+  const boxOf = (index: number) => (shapeBoxes ??= boxes(topology, geometries))[index]
 
   const historyAt = (place: Position, name?: string) => {
     const [lng, lat] = place
-    shapeBoxes ??= boxes(topology, geometries)
     const holders = geometries.filter((_, index) => {
-      const [west, south, east, north] = shapeBoxes![index]
+      const [west, south, east, north] = boxOf(index)
       if (lng < west || lng > east || lat < south || lat > north) return false
-      return contains(decode(index).border.geometry, place)
+      return contains(geometryOf(index), place)
     })
     const territories = holders.map(({ properties }) => properties)
     return toPeriods(name ? prefer(name, territories) : territories)
@@ -114,11 +126,11 @@ export function atlas(topology: TerritoryTopology): Atlas {
 
   const at = (year: number): Snapshot => {
     const shown = geometries.flatMap(({ properties }, index) =>
-      properties.from <= year && year <= properties.to ? [decode(index)] : [],
+      properties.from <= year && year <= properties.to ? [index] : [],
     )
     return {
-      borders: { type: 'FeatureCollection', features: shown.map(({ border }) => border) },
-      labels: { type: 'FeatureCollection', features: shown.map(({ label }) => label) },
+      borders: { type: 'FeatureCollection', features: shown.map(decode) },
+      labels: { type: 'FeatureCollection', features: shown.map(labelOf) },
     }
   }
 
@@ -128,7 +140,7 @@ export function atlas(topology: TerritoryTopology): Atlas {
     )
 
   const locate = (index: number) => {
-    const piece = largestPiece(decode(index).border.geometry)
+    const piece = largestPiece(geometryOf(index))
     const lngs = piece[0].map(([lng]) => lng)
     const lats = piece[0].map(([, lat]) => lat)
     const box: Box = [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)]
@@ -137,5 +149,5 @@ export function atlas(topology: TerritoryTopology): Atlas {
     return { place: [lng, lat] as [number, number], box }
   }
 
-  return { at, historyAt, historyOf, locate }
+  return { at, historyAt, historyOf, locate, geometryOf, boxOf }
 }

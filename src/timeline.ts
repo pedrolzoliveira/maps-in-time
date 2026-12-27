@@ -33,17 +33,26 @@ export interface Address {
   year?: number
   place?: [number, number]
   state?: string
+  /** How the state is followed through time, if it is. */
+  view?: View
 }
 
-/** A year and, if one is selected, a state or a place: "1800", "1800:Qing Dynasty" or "1800@13.4,52.5". */
-export function formatAddress({ year, place, state }: Address & { year: number }): string {
-  if (state) return `${year}:${state}`
+export type View = 'map' | 'tree'
+
+/** A year and, if one is selected, a state or a place: "1800", "1800:Qing Dynasty", "1800:Qing Dynasty/tree"
+ * or "1800@13.4,52.5". */
+export function formatAddress({ year, place, state, view }: Address & { year: number }): string {
+  if (state) return `${year}:${state}${view ? `/${view}` : ''}`
   return place ? `${year}@${place.map((value) => Number(value.toFixed(3))).join(',')}` : String(year)
 }
 
 export function parseAddress(address: string): Address {
   const colon = address.indexOf(':')
-  if (colon !== -1) return { year: parseYear(address.slice(0, colon)), state: address.slice(colon + 1) || undefined }
+  if (colon !== -1) {
+    // Only the two views count, because a few names have a slash in them.
+    const [, state, view] = /^(.*?)(?:\/(map|tree))?$/.exec(address.slice(colon + 1))!
+    return { year: parseYear(address.slice(0, colon)), state: state || undefined, ...(view && { view: view as View }) }
+  }
   const [year, place = ''] = address.split('@')
   const [lng, lat, ...rest] = place.split(',').map((value) => (value.trim() ? Number(value) : NaN))
   const valid = !rest.length && Math.abs(lng) <= 180 && Math.abs(lat) <= 90

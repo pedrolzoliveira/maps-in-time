@@ -3,12 +3,14 @@ import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
 import './style.css'
 import { type Disputes, disputeAt } from './disputes.ts'
+import { createLineages, type Lineage } from './lineage.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
 import { createSearch, type Entry } from './search.ts'
 import { createSearchBox } from './searchbox.ts'
 import { atlas, type TerritoryTopology } from './territories.ts'
-import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR } from './timeline.ts'
+import { createTree } from './tree.ts'
+import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR, type View } from './timeline.ts'
 
 type Place = [number, number]
 
@@ -37,8 +39,9 @@ async function start() {
     borders,
     createMap('map', disputes, (place) => selectAt(place), (place) => selectPlace(place)),
   ])
-  const { at, historyAt, historyOf, locate } = atlas(topology)
+  const { at, historyAt, historyOf, locate, geometryOf, boxOf } = atlas(topology)
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
+  const lineageOf = createLineages(territories, geometryOf, boxOf)
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
     [...territories, ...disputes.features.map(({ properties }) => properties)],
@@ -70,7 +73,22 @@ async function start() {
   }
 
   /** Either a place, or a state and a place in it, unless it came from a link. */
-  let selected: { state?: string; place?: Place } = {}
+  let selected: { state?: string; place?: Place; view?: View } = {}
+  /** The state that is followed on the map. */
+  let followed: Lineage | undefined
+  const tree = createTree(
+    element('tree'),
+    ({ name, from }) => lineageOf(name, from)!,
+    ({ name }, year) => {
+      show(year)
+      selectState(name, undefined, 'map')
+    },
+  )
+  function unfollow() {
+    followed = undefined
+    map.outline()
+    tree.close()
+  }
   const saveAddress = () =>
     history.replaceState(null, '', `#${encodeURI(formatAddress({ year: shownYear, ...selected }))}`)
   const panel = createPanel(element('panel'), (year) => (stop(), show(year)), () => clear())
@@ -82,6 +100,7 @@ async function start() {
   function updatePanel() {
     const { state, place } = selected
     if (!state && !place) return
+    if (followed) map.spotlight(followed.holders(shownYear).map(({ name }) => name))
     const dispute = place && disputeAt(disputes, place, shownYear)
     // A state's panel only mentions the dispute while that state holds the clicked place.
     panel.update(shownYear, dispute && (!state || holderOf(place, state) === state) ? dispute : undefined)
@@ -89,6 +108,7 @@ async function start() {
 
   function clear() {
     selected = {}
+    unfollow()
     map.mark()
     map.highlight()
     panel.close()
@@ -99,6 +119,7 @@ async function start() {
     const periods = historyAt(place, name)
     if (!periods.length) return clear()
     selected = { place }
+    unfollow()
     map.highlight()
     map.mark(place)
     panel.open(periods)
@@ -106,14 +127,28 @@ async function start() {
     saveAddress()
   }
 
-  function selectState(state: string, place?: Place) {
+  function selectState(state: string, place?: Place, view?: View) {
     const periods = historyOf(state)
     if (!periods.length) return clear()
-    selected = { state, place }
+    selected = { state, place, view }
+    unfollow()
+    const lineage = view && lineageOf(state, shownYear)
     const label = at(shownYear).labels.features.find(({ properties: { name } }) => name === state)
     map.mark()
     map.highlight(state, place ?? (label?.geometry.coordinates as Place | undefined))
-    panel.open(periods, { name: state, onPlace: place && (() => selectPlace(place, state)) })
+    panel.open(periods, {
+      name: state,
+      onPlace: place && (() => selectPlace(place, state)),
+      view,
+      onView: (next) => selectState(state, place, next),
+      lineage,
+    })
+    if (view === 'map' && lineage) {
+      followed = lineage
+      map.outline(geometryOf(lineage.land))
+      map.goTo(boxOf(lineage.land))
+    }
+    if (view === 'tree' && lineage) tree.open(lineage.entry)
     updatePanel()
     saveAddress()
   }
@@ -135,8 +170,8 @@ async function start() {
     const { from, to } = territories[index]
     const { place, box } = locate(index)
     if (shownYear < from || shownYear > to) show(from)
-    selectState(name, place)
-    map.goTo(box)
+    selectState(name, place, selected.view)
+    if (!selected.view) map.goTo(box)
   }
   createSearchBox(element('search'), createSearch(territories), goToEntry)
 
@@ -168,10 +203,10 @@ async function start() {
   })
 
   function showAddress() {
-    const { year = START_YEAR, place, state } = parseAddress(decodeURIComponent(location.hash.slice(1)))
+    const { year = START_YEAR, place, state, view } = parseAddress(decodeURIComponent(location.hash.slice(1)))
     stop()
     show(year)
-    if (state) selectState(state)
+    if (state) selectState(state, undefined, view)
     else if (place) selectPlace(place)
     else clear()
   }

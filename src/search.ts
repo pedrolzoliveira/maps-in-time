@@ -34,7 +34,7 @@ export const normalize = (text: string) =>
 const withoutNote = (title: string) => title.replaceAll('_', ' ').replace(/\s*\(.*\)$/, '')
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
 
-function toEntries(territories: Territory[]): Entry[] {
+export function toEntries(territories: Territory[]): Entry[] {
   const entries: Entry[] = []
   const latest = new Map<string, Entry>()
   const order = territories.map((_, index) => index).sort((a, b) => territories[a].from - territories[b].from)

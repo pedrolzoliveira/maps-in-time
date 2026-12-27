@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { createLineages, type Relative } from './lineage.ts'
+import { atlas, type TerritoryTopology } from './territories.ts'
+
+const topology: TerritoryTopology = JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8'))
+const { geometryOf, boxOf } = atlas(topology)
+const lineageOf = createLineages(
+  topology.objects.territories.geometries.map(({ properties }) => properties),
+  geometryOf,
+  boxOf,
+)
+const names = (relatives: Relative[]) => relatives.map(({ entry }) => entry.name)
+
+test('the Mongol Empire splits into its four khanates', () => {
+  const { entry, after } = lineageOf('Mongol Empire', 1250)!
+  assert.equal(entry.from, 1206)
+  assert.deepEqual(names(after).slice(0, 4), ['Yuan Dynasty', 'Golden Horde', 'Ilkhanate', 'Chagatai Khanate'])
+  assert.equal(after[0].year, 1294)
+})
+
+test('China shows the states that were on its land', () => {
+  const china = lineageOf("People's Republic of China", 2024)!
+  assert.deepEqual(names(china.before).slice(0, 2), ['Republic of China', 'Communist Party of China'])
+  assert.deepEqual(china.after, [])
+  for (const name of ['Shang Dynasty', 'Qin', 'Chu', 'Shu Han', 'Tibet', 'Qing Dynasty']) {
+    assert.ok(names(china.everyone).includes(name), name)
+  }
+  const kingdoms = china.holders(230).map(({ name }) => name)
+  for (const name of ['Cao Wei', 'Eastern Wu', 'Shu Han']) assert.ok(kingdoms.includes(name), name)
+})
+
+test('shares are parts of the land', () => {
+  for (const name of ['Mongol Empire', 'Roman Empire', 'Principality of Monaco', 'Russian Empire']) {
+    const { before, after, everyone } = lineageOf(name, 1800)!
+    for (const list of [before, after]) assert.ok(list.reduce((sum, { share }) => sum + share, 0) <= 1.0001, name)
+    assert.ok(everyone.every(({ share }) => share >= 0.01 && share <= 1.0001), name)
+  }
+})
+
+test('a name that returns after a long absence is a separate state', () => {
+  assert.notEqual(lineageOf('Kingdom of Serbia', 1300)?.entry.from, lineageOf('Kingdom of Serbia', 1900)?.entry.from)
+  assert.equal(lineageOf('Atlantis', 1800), undefined)
+})

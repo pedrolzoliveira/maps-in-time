@@ -22,6 +22,12 @@ its entry there and its outline in `scripts/data/disputes.ts`, then run `npm run
 land that changed hands between two years of the border data, except Gaza, which comes from
 [Natural Earth](https://www.naturalearthdata.com/). They are approximate.
 
+## What came before and after a state
+
+`src/lineage.ts` links states by land, not by historical succession. It takes the land a state held at its
+greatest extent and finds who held each part just before and just after. So conquerors and neighbours appear
+too, and a successor that held none of the land does not. Hand-researched succession could replace this later.
+
 ## Rebuilding
 
 ```sh
