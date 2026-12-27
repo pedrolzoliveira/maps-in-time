@@ -1,4 +1,7 @@
+import type { Satellite, Source } from '../data/control.ts'
 import type { Dispute } from '../data/disputes.ts'
+import type { OccupationShape } from '../scripts/data/control.ts'
+import { statusOf, withArticle } from './control.ts'
 import { create, externalLink } from './dom.ts'
 import type { Period } from './history.ts'
 import { createPreview } from './preview.ts'
@@ -8,15 +11,65 @@ import { formatRange, formatYear, type View } from './timeline.ts'
 
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
 
-function describe({ name, heldBy, claimedBy, note, sources }: Dispute) {
-  const box = create('div', 'dispute')
-  const facts = create('dl', '')
-  facts.append(create('dt', '', 'Held by'), create('dd', '', heldBy))
-  facts.append(create('dt', '', 'Claimed by'), create('dd', '', claimedBy))
+/** Facts about a place that the borders alone don't show, with where they come from. */
+function noteBox(title: string, facts: [term: string, text: string][], note: string | undefined, sources: Source[]) {
+  const box = create('div', 'note')
+  box.append(create('strong', '', title))
+  if (facts.length) {
+    const list = create('dl', '')
+    for (const [term, text] of facts) list.append(create('dt', '', term), create('dd', '', text))
+    box.append(list)
+  }
+  if (note) box.append(create('p', '', note))
   const links = create('p', '', 'Sources: ')
   sources.forEach(({ title, url }, i) => links.append(i ? ', ' : '', externalLink(title, url)))
-  box.append(create('strong', '', `${name} is disputed`), facts, create('p', '', note), links)
+  box.append(links)
   return box
+}
+
+/** What else is known about the selected place or state in the chosen year. */
+export interface Status {
+  dispute?: Dispute
+  /** The occupation of the selected place. */
+  occupation?: OccupationShape
+  /** Every land the selected state occupied. */
+  occupations: OccupationShape[]
+  /** Countries that depended on the selected state. */
+  satellites: Satellite[]
+  /** Set when the selected state depended on another one. */
+  satellite?: Satellite
+}
+
+const names = (list: string[]) => [...new Set(list)].join(', ')
+
+function describe({ dispute, occupation, occupations, satellites, satellite }: Status): HTMLElement[] {
+  const boxes: HTMLElement[] = []
+  if (dispute) {
+    const { name, heldBy, claimedBy, note, sources } = dispute
+    boxes.push(noteBox(`${name} is disputed`, [['Held by', heldBy], ['Claimed by', claimedBy]], note, sources))
+  }
+  if (occupation) {
+    const { name, owner, note, sources } = occupation
+    boxes.push(noteBox(`${name}: ${statusOf(occupation)}`, [['Land of', owner]], note, sources))
+  }
+  if (satellite) {
+    const { patronName, from, to, note, sources } = satellite
+    boxes.push(noteBox(`Depended on ${withArticle(patronName)}, ${formatRange(from, to)}`, [], note, sources))
+  }
+  const others = occupations.filter(({ name }) => name !== occupation?.name)
+  if (others.length || satellites.length) {
+    const box = create('div', 'note')
+    if (others.length) {
+      box.append(create('strong', '', occupation ? 'Also held, but not its own' : 'Held, but not its own'))
+      box.append(create('p', '', `${names(others.map(({ name }) => name))} (striped on the map)`))
+    }
+    if (satellites.length) {
+      box.append(create('strong', '', 'Satellite states'))
+      box.append(create('p', '', `${names(satellites.map(({ state }) => state))} (dashed line on the map)`))
+    }
+    boxes.push(box)
+  }
+  return boxes
 }
 
 /** What the panel is about when a state is selected instead of a place. */
@@ -71,7 +124,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
   treeNote.append(
     create('p', '', 'States that held this land earlier are on the left, and later ones are on the right. A thicker line means more land.'),
     create('p', '', 'Click a state to grow its branch. Click Map to follow it on the map.'),
-    create('p', 'tip', 'States are linked by shared land, so conquerors and neighbours appear too.'),
+    create('p', 'tip', 'States are linked by shared land, so conquerors and neighbours appear too. Occupied land since 1900 is left out.'),
   )
   content.append(summary, tabs, lineageView.root, treeNote, preview.root, placeButton, tip, heading, list)
   root.replaceChildren(close, content)
@@ -91,8 +144,9 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     summary.replaceChildren(create('h2', '', name), create('p', 'dates', `Not on the map in ${formatYear(year)}`))
   }
 
-  function summarize(period: Period, year: number, dispute?: Dispute) {
-    const extra = dispute ? [describe(dispute)] : []
+  function summarize(period: Period, year: number, status: Status) {
+    const { dispute } = status
+    const extra = describe(status)
     const territory = period.territories.find(({ from, to }) => from <= year && year <= to)
     preview.show(territory?.wiki)
     if (!territory) {
@@ -141,11 +195,11 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       root.hidden = false
     },
 
-    update(year: number, dispute?: Dispute) {
+    update(year: number, status: Status) {
       const index = periods.findIndex(({ from, to }) => from <= year && year <= to)
       const period: Period | undefined = periods[index]
       if (state?.view === 'map') lineageView.update(year)
-      if (period) summarize(period, year, dispute)
+      if (period) summarize(period, year, status)
       else if (state) summarizeAbsent(state.name, year)
       if (period === current) return
       current = period

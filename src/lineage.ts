@@ -1,4 +1,5 @@
-import type { MultiPolygon, Polygon, Position } from 'geojson'
+import type { Feature, MultiPolygon, Polygon, Position } from 'geojson'
+import type { OccupationShape } from '../scripts/data/control.ts'
 import type { Territory } from '../scripts/data/transform.ts'
 import { type Entry, toEntries } from './search.ts'
 import type { Box } from './territories.ts'
@@ -20,7 +21,7 @@ export interface Holder {
   color: number
 }
 
-/** What came before and after a state, on the land it held at its greatest extent. */
+/** What came before and after a state, on the land it held at its greatest extent, without land it only occupied. */
 export interface Lineage {
   entry: Entry
   /** Position in the data of the state's largest territory. */
@@ -37,6 +38,8 @@ export interface Lineage {
 
 const CELLS = 20_000
 const SMALLEST_SHARE = 0.01
+/** How much larger a state's own land has to be in years with occupied land to count as its greatest extent. */
+const OCCUPIED_MARGIN = 1.1
 /** Land that was off the map for longer than this has no clear link to whoever held it before. */
 const LONGEST_GAP = 100
 
@@ -88,22 +91,42 @@ export function createLineages(
   territories: Territory[],
   geometryOf: (index: number) => Polygon | MultiPolygon,
   boxOf: (index: number) => Box,
+  occupied: Feature<MultiPolygon, OccupationShape>[] = [],
 ): (name: string, year: number) => Lineage | undefined {
   const entries = toEntries(territories)
   const entryOf: Entry[] = []
   for (const entry of entries) for (const index of entry.territories) entryOf[index] = entry
   const known = new Map<Entry, Lineage>()
 
+  /** The occupied parts of each territory. Usually none. */
+  const occupiedIn = territories.map(({ name, from, to }) =>
+    from >= 1900 || to >= 1900
+      ? occupied.filter(({ properties: p }) => p.holder === name && p.from <= to && p.to >= from).map(({ geometry }) => geometry)
+      : [],
+  )
+  /** The cells of a territory without the land it only occupied. */
+  function ownCells(index: number, box: Box, step: number): number[] {
+    const cells = cellsIn(geometryOf(index), box, step)
+    if (!occupiedIn[index].length) return cells
+    const taken = new Set(occupiedIn[index].flatMap((geometry) => cellsIn(geometry, box, step)))
+    return cells.filter((cell) => !taken.has(cell))
+  }
+
   function trace(entry: Entry): Lineage {
+    // The outline on the map can't leave occupied parts out, so years without them are preferred.
     const land = entry.territories
-      .map((index) => ({ index, area: areaOf(geometryOf(index)) }))
+      .map((index) => {
+        const taken = occupiedIn[index].reduce((sum, geometry) => sum + areaOf(geometry), 0)
+        const own = areaOf(geometryOf(index)) - taken
+        return { index, area: taken ? own / OCCUPIED_MARGIN : own }
+      })
       .reduce((a, b) => (b.area > a.area ? b : a)).index
     const box = boxOf(land)
     const [west, south, east, north] = box
     const step = Math.sqrt(((east - west) * (north - south)) / CELLS)
     const width = Math.ceil((east - west) / step)
     const weight = (cell: number) => Math.cos((south + (Math.floor(cell / width) + 0.5) * step) * RADIANS)
-    const landCells = new Set(cellsIn(geometryOf(land), box, step))
+    const landCells = new Set(ownCells(land, box, step))
     let total = 0
     for (const cell of landCells) total += weight(cell)
 
@@ -111,7 +134,7 @@ export function createLineages(
     const last = new Map<number, number>()
     for (const index of entry.territories) {
       const { from, to } = territories[index]
-      for (const cell of cellsIn(geometryOf(index), box, step)) {
+      for (const cell of ownCells(index, box, step)) {
         first.set(cell, Math.min(first.get(cell) ?? Infinity, from))
         last.set(cell, Math.max(last.get(cell) ?? -Infinity, to))
       }
@@ -126,10 +149,13 @@ export function createLineages(
       if (w > east || e < west || s > north || n < south) return
       const { from, to } = territory
       let held = 0
+      const taken = occupiedIn[index].length
+        ? new Set(occupiedIn[index].flatMap((geometry) => cellsIn(geometry, box, step)))
+        : undefined
       for (const cell of cellsIn(geometryOf(index), box, step)) {
         if (!landCells.has(cell)) continue
         held += weight(cell)
-        if (entryOf[index] === entry) continue
+        if (entryOf[index] === entry || taken?.has(cell)) continue
         const start = first.get(cell)!
         const end = last.get(cell)!
         // A state that the data shows on the same land all along neither came before nor after.

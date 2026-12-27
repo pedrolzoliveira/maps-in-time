@@ -14,6 +14,23 @@ and say that the data was changed.
 - Borders are simplified to about 2 km.
 - Only the name, years, membership, Wikipedia title and Wikidata id are kept.
 - Each territory gets a color number, chosen so that neighbours differ and an empire's members match.
+- A few countries that the data paints as part of another one get their land back, such as Czechoslovakia from
+  1969 to 1991. `corrections.ts` lists each change and why.
+
+## Occupied land and satellite states
+
+The border data paints wartime occupations as the occupier's own land and has no field that says otherwise.
+`control.ts` lists the occupations and puppet states since 1900 by hand, with sources, and the satellite states
+separately. An occupation is listed when the data gives the land to another country that held it by force and
+whose claim was not settled. Colonies, and land ceded in a treaty, are not listed.
+
+`npm run data:prepare` cuts each outline from the borders: the part of the owner's land that the occupier holds in
+the data. It writes them to `public/data/occupied.topo.json`. So the stripes show in the years the data gives, which can
+be off by a year or more. The notes have the actual dates. To add an occupation, write its entry in `control.ts` and
+run the command again. It warns if the occupier holds none of that land.
+
+Known gaps: land that Hungary and Bulgaria got in 1938 to 1940 by treaty or award is not marked, nor are
+Russian-held parts of Ukraine other than Crimea, which the data does not draw.
 
 ## Disputed territories
 
@@ -26,7 +43,8 @@ land that changed hands between two years of the border data, except Gaza, which
 
 `src/lineage.ts` links states by land, not by historical succession. It takes the land a state held at its
 greatest extent and finds who held each part just before and just after. So conquerors and neighbours appear
-too, and a successor that held none of the land does not. Hand-researched succession could replace this later.
+too, except where they only occupied the land (see above), and a successor that held none of the land does not.
+Hand-researched succession could replace this later.
 
 ## Rebuilding
 

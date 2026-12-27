@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import type { MultiPolygon, Polygon } from 'geojson'
+import { feature } from 'topojson-client'
+import { OCCUPATIONS, SATELLITES } from '../data/control.ts'
+import { decodeOccupied, occupationAt, occupationsBy, satelliteIn, satellitesOf, statusOf } from './control.ts'
+import { createLineages } from './lineage.ts'
+import { atlas, type TerritoryTopology } from './territories.ts'
+
+const read = (file: string) => JSON.parse(readFileSync(`public/data/${file}`, 'utf8'))
+const occupied = decodeOccupied(read('occupied.topo.json'))
+const topology: TerritoryTopology = read('territories.topo.json')
+const { historyAt, geometryOf, boxOf } = atlas(topology)
+const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
+
+const USA = 'United States of America'
+const USSR = 'Union of Soviet Socialist Republics'
+const PRAGUE: [number, number] = [14.6, 49.9]
+
+const holderIn = (place: [number, number], year: number) =>
+  historyAt(place).find(({ from, to }) => from <= year && year <= to)?.name
+const statusIn = (place: [number, number], year: number) => {
+  const found = occupationAt(occupied, place, year)
+  return found && `${found.name}: ${statusOf(found)}`
+}
+
+test('tells occupied land from the land of the country that holds it', () => {
+  assert.equal(statusIn([-42, 70], 1945), 'Greenland: defended by the United States')
+  assert.equal(statusIn([11.6, 48.3], 1945), 'Germany: occupied by the United States')
+  assert.equal(statusIn([-98, 39], 1945), undefined)
+  assert.equal(statusIn([2.3, 48.7], 1942), 'France: occupied by Germany')
+  assert.equal(statusIn([13, 51], 1942), undefined)
+  assert.equal(statusIn([-42, 70], 1950), undefined)
+})
+
+test('lists what a country occupied in a year', () => {
+  const names = occupationsBy(occupied, USA, 1945).map(({ name }) => name)
+  for (const name of ['Greenland', 'Iceland', 'Germany', 'Austria']) assert.ok(names.includes(name), name)
+  assert.deepEqual(occupationsBy(occupied, USA, 1960).map(({ name }) => name), ['Okinawa and nearby islands'])
+})
+
+test('every occupation has an outline, an owner and sources', () => {
+  for (const { name, occupier, owner, note, sources } of OCCUPATIONS) {
+    assert.ok(occupied.features.some(({ properties: p }) => p.name === name && p.occupier === occupier), `${name}, ${occupier}`)
+    assert.ok(owner && note && sources.length && sources.every(({ url }) => url.startsWith('https://')), name)
+  }
+})
+
+test('every satellite is a separate country in all of its years', () => {
+  for (const { state, patron, from, to } of SATELLITES) {
+    const rows = territories.filter(({ name }) => name === state)
+    assert.ok(territories.some(({ name }) => name === patron), patron)
+    assert.ok(rows.some((row) => row.from <= to && row.to >= from), state)
+  }
+  assert.equal(satelliteIn('Czechoslovakia', 1973)?.patronName, 'Soviet Union')
+  assert.equal(satelliteIn('Czechoslovakia', 1930), undefined)
+  assert.ok(satellitesOf(USSR, 1973).some(({ state }) => state === 'Republic of Poland'))
+})
+
+test('gives back land that the border data gives to the wrong country', () => {
+  assert.equal(holderIn(PRAGUE, 1973), 'Czechoslovakia')
+  assert.equal(holderIn(PRAGUE, 1946), 'Czechoslovakia')
+  assert.equal(holderIn([21, 52.2], 1950), 'Republic of Poland')
+  assert.equal(holderIn([106.6, 11.3], 1970), 'Republic of Vietnam')
+  assert.equal(holderIn([44.3, 33.3], 2010), 'Republic of Iraq')
+  assert.equal(holderIn([37.6, 55.7], 1973), USSR)
+})
+
+test('the greatest extent of a state leaves out land it only occupied', () => {
+  const lineageOf = createLineages(territories, geometryOf, boxOf, occupied.features)
+  const { land, everyone } = lineageOf(USA, 1945)!
+  assert.ok(!occupationsBy(occupied, USA, territories[land].from).some(({ name }) => name === 'Greenland'))
+  assert.ok(!everyone.some(({ entry }) => entry.name === 'Greenland'))
+  assert.ok(territories[lineageOf('Nazi Germany', 1940)!.land].from < 1939)
+  assert.ok(!lineageOf('Kingdom of Norway', 1930)!.after.some(({ entry }) => entry.name === 'Nazi Germany'))
+})
+
+test('occupied outlines have no empty shapes', () => {
+  for (const { geometry } of occupied.features) assert.ok((geometry as Polygon | MultiPolygon).coordinates.length)
+  assert.ok(feature(topology, topology.objects.territories))
+})

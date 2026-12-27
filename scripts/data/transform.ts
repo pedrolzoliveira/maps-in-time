@@ -13,6 +13,8 @@ export interface Territory {
   wikidata?: string
   /** Position in the map's palette. Added after simplifying. */
   color?: number
+  /** Where its name goes, for a state whose largest piece may be land it only occupied. */
+  label?: [lng: number, lat: number]
 }
 
 export type TerritoryFeature = Feature<Polygon | MultiPolygon, Territory>
