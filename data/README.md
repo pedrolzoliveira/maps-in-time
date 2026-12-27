@@ -37,3 +37,5 @@ npm run data:prepare
   1947 to 1949.
 - Some colonies have odd names. Ibadan in Nigeria is "British Gold Coast" from 1900 to 1960.
 - A small patch in Istanbul is labelled "Nazi Germany" from 1936 to 1944. This is probably an error.
+- Land with no recorded state is simply missing, which covers much of the world in early years. People lived
+  there, so the map should draw it as land and not leave it as empty sea.
