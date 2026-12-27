@@ -1,16 +1,22 @@
 import { create } from './dom.ts'
-import type { Lineage, Relative } from './lineage.ts'
+import { LINKED_SHARE, type Lineage, type Relative } from './lineage.ts'
 import { formatShare } from './lineageview.ts'
 import type { Entry } from './search.ts'
-import { formatRange, formatYear } from './timeline.ts'
+import { formatRange, formatYear, LAST_YEAR } from './timeline.ts'
 
 const SHORT = 5
-const COLUMN = 264
-const ROW = 76
-const NODE = { width: 208, height: 62 }
+/** How many smaller branches a click adds. A large empire can have dozens. */
+const MORE = 10
+const COLUMN = 296
+const ROW = 92
+const NODE = { width: 240, height: 78 }
 const MARGIN = 24
+/** Room for "Before" and "After" above the first column on each side. */
+const HEADING = 32
 
 type Side = 'before' | 'after'
+
+const NONE = { before: 'No state recorded just before', after: 'No state recorded just after' }
 
 interface Node {
   entry: Entry
@@ -28,7 +34,19 @@ interface Placed {
   parent?: Placed
 }
 
-/** A family tree that grows as its branches are clicked: earlier states to the left, later ones to the right. */
+/** What happened to the land between a state and the one it branches from. */
+export function describeLink({ share, ownShare, year }: Relative, side: Side): string {
+  const when = formatYear(year)
+  // A small state's part of a large empire says little, so its box is about its own land.
+  if (share < LINKED_SHARE) {
+    const own = `${formatShare(ownShare)} of its own land`
+    return side === 'before' ? `Lost ${own} here after ${when}` : `Got ${own} from here in ${when}`
+  }
+  const land = `${formatShare(share)} of this land`
+  return side === 'before' ? `Held ${land} until ${when}` : `Took over ${land} in ${when}`
+}
+
+/** Who held a state's land, as a tree that grows as its branches are clicked: earlier states to the left, later ones to the right. */
 export function createTree(
   root: HTMLElement,
   lineageOf: (entry: Entry) => Lineage,
@@ -41,7 +59,7 @@ export function createTree(
   const spots = new Map<Node, { x: number; y: number; button: HTMLElement }>()
 
   function grow(node: Node, side: Side) {
-    const children = lineageOf(node.entry)[side].map((link): Node => ({ entry: link.entry, link, hidden: [] }))
+    const children = lineageOf(node.entry).linked[side].map((link): Node => ({ entry: link.entry, link, hidden: [] }))
     node.children = children.slice(0, SHORT)
     node.hidden = children.slice(SHORT)
   }
@@ -76,7 +94,7 @@ export function createTree(
     const center = MARGIN + depthOf(before) * COLUMN
     const below = Math.max(before.rows - before.placed[0].y, after.rows - after.placed[0].y)
     const width = center + depthOf(after) * COLUMN + NODE.width + MARGIN
-    const height = (middle + below) * ROW + MARGIN * 2
+    const height = (middle + below) * ROW + HEADING + MARGIN * 2
 
     const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     lines.setAttribute('width', String(width))
@@ -90,7 +108,7 @@ export function createTree(
       const direction = side === 'before' ? -1 : 1
       const shift = middle - placed[0].y
       const x = (depth: number) => center + direction * depth * COLUMN
-      const y = (row: number) => MARGIN + (row + shift) * ROW
+      const y = (row: number) => MARGIN + HEADING + (row + shift) * ROW
       const connect = (parent: Placed, row: number, share: number) => {
         const from = x(parent.depth) + (direction === 1 ? NODE.width : 0)
         const to = x(parent.depth + 1) + (direction === 1 ? 0 : NODE.width)
@@ -107,6 +125,14 @@ export function createTree(
         nodes.push(element)
       }
 
+      const first = [...placed.filter(({ depth }) => depth === 1), ...more.filter(({ parent }) => !parent.parent)]
+      const top = first.length ? Math.min(...first.map(({ y }) => y)) : placed[0].y
+      put(create('h3', 'side', side === 'before' ? 'Before' : 'After'), 1, top)
+      if (!first.length) {
+        const holds = side === 'after' && placed[0].node.entry.to === LAST_YEAR
+        put(create('p', 'node none', holds ? 'It still holds this land' : NONE[side]), 1, top)
+      }
+
       for (const own of placed) {
         const { node, depth, parent } = own
         const box = draw(node, side)
@@ -120,7 +146,7 @@ export function createTree(
         const button = create('button', 'node more', `${parent.node.hidden.length} smaller`)
         button.type = 'button'
         button.addEventListener('click', () => {
-          parent.node.children!.push(...parent.node.hidden.splice(0))
+          parent.node.children!.push(...parent.node.hidden.splice(0, MORE))
           redraw(parent.node, side)
         })
         put(button, parent.depth + 1, row)
@@ -154,12 +180,10 @@ export function createTree(
     main.type = 'button'
     main.append(create('strong', '', entry.name), create('span', '', formatRange(entry.from, entry.to)))
     if (link) {
-      const linked = `${formatShare(link.share)} of the land, ${formatYear(link.year)}`
-      const none = side === 'before' ? 'Nothing recorded before' : 'Nothing recorded after'
-      main.append(create('span', '', node.children?.length === 0 ? none : linked))
+      main.append(create('span', 'link', node.children?.length === 0 ? NONE[side] : describeLink(link, side)))
       const open = Boolean(node.children)
       main.setAttribute('aria-expanded', String(open))
-      main.title = open ? 'Close this branch' : side === 'before' ? 'Show what came before' : 'Show what came after'
+      main.title = open ? 'Close this branch' : side === 'before' ? 'Show who held its land before' : 'Show who held its land after'
       main.addEventListener('click', () => {
         if (node.children) {
           node.children = undefined

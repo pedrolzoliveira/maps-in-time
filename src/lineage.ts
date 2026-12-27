@@ -6,13 +6,18 @@ import { type Entry, toEntries } from './search.ts'
 import type { Box } from './territories.ts'
 import { yearAfter, yearBefore } from './timeline.ts'
 
-/** A state that held part of the land just before or just after another one. */
-export interface Relative {
+/** Another state on the land. */
+export interface Occupant {
   entry: Entry
-  /** The part of the land that passed between the two, from 0 to 1. */
+  /** The part of the land it held, from 0 to 1. */
   share: number
-  /** The year when most of that land was with this state, next to the change. */
   year: number
+}
+
+/** A state that held part of the land just before or just after another one. The year is next to the change. */
+export interface Relative extends Occupant {
+  /** The land that passed between the two as a part of the most land this state ever held, from 0 to 1. */
+  ownShare: number
 }
 
 /** A state on the land in one year. */
@@ -31,14 +36,27 @@ export interface Lineage {
   greatest: number
   before: Relative[]
   after: Relative[]
+  /** Those that share enough land to be shown in the tree. Unlike the lists above, it has the small states of a large empire. */
+  linked: { before: Relative[]; after: Relative[] }
   /** Every other state that held at least 1% of the land, in order of appearance. */
-  everyone: Relative[]
+  everyone: Occupant[]
   /** The states on the land in a year, largest share first. */
   holders(year: number): Holder[]
 }
 
+interface Extent {
+  year: number
+  land: number[]
+  /** In square degrees at the equator. */
+  area: number
+}
+
 const CELLS = 20_000
+/** Keeps the grid of a worldwide empire fine enough to find its small states. */
+const LARGEST_STEP = 0.5
 const SMALLEST_SHARE = 0.01
+/** The tree shows a state if the land that passed between the two is at least this part of either one's land. */
+export const LINKED_SHARE = 0.1
 /** How much larger a state's own land has to be in years with occupied land to count as its greatest extent. */
 const OCCUPIED_MARGIN = 1.1
 /** Land that was off the map for longer than this has no clear link to whoever held it before. */
@@ -106,7 +124,7 @@ export function createLineages(
   }
 
   /** Finds the first year when an entry held the most land of its own, and its territories then. */
-  function greatestOf({ name, territories: indices }: Entry): { year: number; land: number[] } {
+  function findGreatest({ name, territories: indices }: Entry): Extent {
     const lands = indices.map((index) => ({ index, ...territories[index], area: areaOf(geometryOf(index)) }))
     const taken = occupied
       .filter(({ properties: { holder, whole } }) => holder === name || whole === name)
@@ -125,6 +143,13 @@ export function createLineages(
     return years.reduce((a, b) => (b.area > a.area ? b : a))
   }
 
+  const extents = new Map<Entry, Extent>()
+  function greatestOf(entry: Entry): Extent {
+    let extent = extents.get(entry)
+    if (!extent) extents.set(entry, (extent = findGreatest(entry)))
+    return extent
+  }
+
   function trace(entry: Entry): Lineage {
     const own = new Set(entry.territories)
     /** Counts another empire as one, unless this entry is a part of it. */
@@ -133,7 +158,7 @@ export function createLineages(
     const { land, year: greatest } = greatestOf(entry)
     const box = boxAround(land)
     const [west, south, east, north] = box
-    const step = Math.sqrt(((east - west) * (north - south)) / CELLS)
+    const step = Math.min(LARGEST_STEP, Math.sqrt(((east - west) * (north - south)) / CELLS))
     const width = Math.ceil((east - west) / step)
     const weight = (cell: number) => Math.cos((south + (Math.floor(cell / width) + 0.5) * step) * RADIANS)
     const landCells = new Set(land.flatMap((index) => ownCells(index, box, step)))
@@ -187,12 +212,15 @@ export function createLineages(
         byState.set(other, years.set(year, (years.get(year) ?? 0) + weight(cell) / total))
       }
       return [...byState]
-        .map(([entry, years]) => ({
-          entry,
-          share: [...years.values()].reduce((a, b) => a + b),
-          year: [...years].reduce((a, b) => (b[1] > a[1] ? b : a))[0],
-        }))
-        .filter(({ share }) => share >= SMALLEST_SHARE)
+        .map(([entry, years]) => {
+          const share = [...years.values()].reduce((a, b) => a + b)
+          return {
+            entry,
+            share,
+            ownShare: Math.min(1, (share * total * step ** 2) / greatestOf(entry).area),
+            year: [...years].reduce((a, b) => (b[1] > a[1] ? b : a))[0],
+          }
+        })
         .sort((a, b) => b.share - a.share)
     }
 
@@ -207,7 +235,7 @@ export function createLineages(
       return [...shares].filter(([, { share }]) => share >= SMALLEST_SHARE)
     }
 
-    const everyone = new Map<Entry, Relative>()
+    const everyone = new Map<Entry, Occupant>()
     for (const year of [...new Set(rows.map(({ from }) => from))].sort((a, b) => a - b)) {
       for (const [other, { share }] of sharesIn(year)) {
         const seen = everyone.get(other)
@@ -215,12 +243,16 @@ export function createLineages(
       }
     }
 
+    const [before, after] = [rank(previous), rank(next)]
+    const isLarge = ({ share }: Relative) => share >= SMALLEST_SHARE
+    const isLinked = ({ share, ownShare }: Relative) => share >= LINKED_SHARE || ownShare >= LINKED_SHARE
     return {
       entry,
       land,
       greatest,
-      before: rank(previous),
-      after: rank(next),
+      before: before.filter(isLarge),
+      after: after.filter(isLarge),
+      linked: { before: before.filter(isLinked), after: after.filter(isLinked) },
       everyone: [...everyone.values()],
       holders: (year) => sharesIn(year).map(([, holder]) => holder).sort((a, b) => b.share - a.share),
     }
