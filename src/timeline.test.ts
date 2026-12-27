@@ -42,3 +42,8 @@ test('an address keeps how a state is followed', () => {
   assert.deepEqual(parseAddress(`950:${name}`), { year: 950, state: name })
   assert.deepEqual(parseAddress(`950:${name}/map`), { year: 950, state: name, view: 'map' })
 })
+
+test('an address keeps the war that is shown', () => {
+  for (const war of ['World War II', 'Gaza War (2008–2009)', '2006 Lebanon War'])
+    assert.deepEqual(parseAddress(formatAddress({ year: -30, war })), { year: -30, war })
+})

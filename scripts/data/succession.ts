@@ -1,42 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { TerritoryTopology } from '../../src/territories.ts'
+import { ask } from './query.ts'
 import { PROPERTIES, type Statement, type SuccessionState, toSuccession, withoutNoise, yearOf } from './wikidata.ts'
 
 const TERRITORIES = 'public/data/territories.topo.json'
 const OUTPUT = 'public/data/succession.json'
-const BATCH = 300
 /** How far to look past the states on the map, so that one missing state doesn't break a chain. */
 const HOPS = 2
-const TRIES = 4
-
-const wait = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000))
-
-type Row = Record<string, string | undefined>
-
-/** Asks the Wikidata query service about a list of items, a batch at a time. */
-async function ask(ids: string[], query: (values: string) => string): Promise<Row[]> {
-  const rows: Row[] = []
-  for (let i = 0; i < ids.length; i += BATCH) {
-    const values = ids.slice(i, i + BATCH).map((id) => `wd:${id}`).join(' ')
-    const send = () =>
-      fetch('https://query.wikidata.org/sparql', {
-        method: 'POST',
-        headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'succession-data-script/1.0' },
-        body: new URLSearchParams({ query: query(values) }),
-        signal: AbortSignal.timeout(65_000),
-      })
-    let response = await send()
-    for (let tries = 1; !response.ok && tries < TRIES; tries++) {
-      await wait(Number(response.headers.get('retry-after')) || 3 * tries)
-      response = await send()
-    }
-    if (!response.ok) throw new Error(`Wikidata answered ${response.status}: ${(await response.text()).slice(0, 300)}`)
-    const { results } = (await response.json()) as { results: { bindings: Record<string, { value: string }>[] } }
-    for (const row of results.bindings)
-      rows.push(Object.fromEntries(Object.entries(row).map(([key, { value }]) => [key, value.replace(/^.*\/(entity|statement)\//, '')])))
-  }
-  return rows
-}
 
 // Dates that are only known to the decade or century are left out: a precision of 9 is a year.
 const dateOf = (path: string, variable: string) =>

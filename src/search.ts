@@ -15,6 +15,8 @@ export interface Result {
   entry: Entry
   /** Why it was found, when the name alone doesn't show it. */
   hint?: string
+  /** How good the match is, from 0 for the exact name. */
+  rank: number
 }
 
 const LONG_ABSENCE = 100
@@ -97,7 +99,7 @@ export function createSearch(territories: State[]): (query: string) => Result[] 
     const matches = (term: { words: string[] }) =>
       words.every((word) => term.words.some((part) => part.startsWith(word)))
 
-    const ranked: (Result & { rank: number })[] = []
+    const ranked: Result[] = []
     for (const { entry, name, aliases, countries, empires } of indexed) {
       // "Germany" is first of all the Germany of today, and then its earlier states.
       const today = entry.to === LAST_YEAR ? aliases.find((alias) => alias.key === key) : undefined
@@ -111,6 +113,6 @@ export function createSearch(territories: State[]): (query: string) => Result[] 
       else if (empire) ranked.push({ entry, rank: 5, hint: `Part of ${empire.text}` })
     }
     // Equally good matches stay in the order of history, because the sort is stable.
-    return ranked.sort((a, b) => a.rank - b.rank).map(({ entry, hint }) => ({ entry, hint }))
+    return ranked.sort((a, b) => a.rank - b.rank)
   }
 }

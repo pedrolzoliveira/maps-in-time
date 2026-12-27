@@ -3,6 +3,7 @@ import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
 import './style.css'
 import { SATELLITES } from '../data/control.ts'
+import type { War, WarEvent, WarEvents } from '../scripts/data/warlist.ts'
 import type { SuccessionData } from '../scripts/data/wikidata.ts'
 import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, type OccupiedTopology, satelliteIn, satellitesOf } from './control.ts'
 import { claimsAt, claimsBy, type ClaimTopology, decodeClaims } from './claims.ts'
@@ -16,15 +17,22 @@ import { createLineages, type Lineage } from './lineage.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
 import { closestEntry, createSearch, type Entry, toEntries } from './search.ts'
-import { createSearchBox } from './searchbox.ts'
+import { createSearchBox, type Suggestion } from './searchbox.ts'
 import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
 import { createSuccession, type Successor } from './succession.ts'
 import { createTree, landTree, type TreeKind } from './tree.ts'
-import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR, type View } from './timeline.ts'
+import { create } from './dom.ts'
+import { createWarPanel, type ShownWar } from './warpanel.ts'
+import { boxAroundEvents, createSides, createWarSearch, endYear, eventsIn, eventsOf, isAt, yearsOf } from './wars.ts'
+import { changeIndex, changeYears, formatAddress, formatRange, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR, type View } from './timeline.ts'
 
 type Place = [number, number]
 
 const STEP_MS = 450
+/** A war plays slowly enough to read along, unless that would take too long. */
+const [WAR_STEP_MS, WAR_MS] = [3500, 60_000]
+/** The search box lists no more than this. */
+const MOST_FOUND = 60
 const PHONE = window.matchMedia('(max-width: 700px)')
 const TICKS = [-3400, 1, 1000, 1500, 1800, 1900, LAST_YEAR]
 
@@ -47,15 +55,16 @@ async function start() {
   // The map takes clicks as soon as it is there, which can be before the borders have loaded.
   let ready = false
   const borders = load<TerritoryTopology>('territories.topo.json')
-  const [disputes, claims, outlines, successions] = await Promise.all([
+  const [disputes, claims, outlines, successions, wars] = await Promise.all([
     load<Disputes>('disputes.geo.json'),
     load<ClaimTopology>('claims.topo.json').then(decodeClaims),
     load<OccupiedTopology>('occupied.topo.json').then(decodeOccupied),
     load<SuccessionData>('succession.json'),
+    load<War[]>('wars.json'),
   ])
   const [data, map] = await Promise.all([
     borders,
-    createMap('map', disputes, claims, (place) => ready && selectAt(place), (place) => ready && selectPlace(place)),
+    createMap('map', disputes, claims, (place) => ready && selectAt(place), (place) => ready && selectPlace(place), (event) => openEvent(event)),
   ])
   const occupied = groupOccupied(outlines, data.objects.territories.geometries.map(({ properties }) => properties))
   map.occupy(occupied)
@@ -64,6 +73,7 @@ async function start() {
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
   const lineageOf = createLineages(territories, geometryOf, boxAround, (index) => locate(index).place, occupied.features)
   const entries = toEntries(territories)
+  const searchWars = createWarSearch(wars)
   /** The area of its largest piece in the data, which is enough to put states in order. */
   const sizes = new Map<Entry, number>()
   const sizeOf = (entry: Entry) => {
@@ -84,7 +94,12 @@ async function start() {
   const years = changeYears(
     [...territories, ...SATELLITES, ...[...disputes.features, ...claims.features, ...occupied.features].map(({ properties }) => properties)],
   )
-  const last = years.length - 1
+  /** The years that the slider and the arrows move through: every border change, or every year of the chosen war. */
+  let axis = years
+  let position = 0
+  let war: ShownWar | undefined
+  /** Whether the list of wars is open. */
+  let browsing = false
 
   let timer: number | undefined
   const stop = () => {
@@ -96,15 +111,17 @@ async function start() {
   let drawn: number | undefined
   let shownYear = START_YEAR
   function show(year: number) {
+    if (war && (year < axis[0] || year > axis.at(-1)!)) leaveWar()
     const index = changeIndex(years, year)
     if (index !== drawn) map.draw(at(years[index]), years[index])
     drawn = index
     shownYear = year
-    slider.value = String(index)
+    position = changeIndex(axis, year)
+    slider.value = String(position)
     slider.setAttribute('aria-valuetext', formatYear(year))
     yearInput.value = formatYear(year)
-    previous.disabled = index === 0
-    next.disabled = index === last
+    previous.disabled = position === 0
+    next.disabled = position === axis.length - 1
     const isNow = ({ properties: { from, to } }: { properties: { from: number; to: number } }) => from <= year && year <= to
     const hasDisputed = disputes.features.some(isNow)
     const hasClaimed = claims.features.some(isNow)
@@ -114,6 +131,8 @@ async function start() {
     element('occupied-key').hidden = !hasOccupied
     element('no-key').hidden = hasDisputed || hasClaimed || hasOccupied
     landList.update(year)
+    if (war) map.events(eventsIn(isAt(year)(war.war) ? war.events : [], year))
+    warPanel.update(year)
     updatePanel()
     saveAddress()
   }
@@ -137,8 +156,8 @@ async function start() {
     tree.close()
   }
   const saveAddress = () =>
-    history.replaceState(null, '', `#${encodeURI(formatAddress({ year: shownYear, ...selected }))}`)
-  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), (name) => selectState(name, selected.place), () => clear())
+    history.replaceState(null, '', `#${encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))}`)
+  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), (name) => selectState(name, selected.place), () => dismiss())
 
   /** The territory at a place in the chosen year. If two states share it, the one with the given name. */
   const holderOf = (place: Place, name?: string) =>
@@ -148,7 +167,7 @@ async function start() {
 
   function updatePanel() {
     const { state, place } = selected
-    if (!state && !place) return
+    if (!state && !place) return spotlightWar()
     if (followed) map.spotlight(followed.holders(shownYear).map(({ name }) => name))
     const dispute = place && disputeAt(disputes, place, shownYear)
     const occupation = place && occupationAt(occupied, place, shownYear)
@@ -180,8 +199,130 @@ async function start() {
     map.mark()
     map.highlight()
     panel.close()
+    showWars()
+    updatePanel()
     saveAddress()
   }
+
+  const warPanel = createWarPanel(element('panel'), wars, searchWars, {
+    onWar: (chosen) => selectWar(chosen),
+    onEvent: ({ place }) => {
+      stop()
+      if (place) map.goTo([place[0] - 18, Math.max(-80, place[1] - 12), place[0] + 18, Math.min(80, place[1] + 12)])
+    },
+    onState: (name) => (stop(), selectState(name)),
+  })
+  const warsButton = element<HTMLButtonElement>('wars')
+  const back = create('button', 'back')
+  back.type = 'button'
+  back.addEventListener('click', () => clear())
+  element('panel').querySelector('.content')!.prepend(back)
+
+  /** Shows the chosen war or the list of wars in the panel, unless a state or place is selected. */
+  function showWars() {
+    const isFree = !selected.state && !selected.place
+    warPanel.show(!isFree ? undefined : war ? 'story' : browsing ? 'list' : undefined)
+    back.hidden = !war
+    back.textContent = `‹ ${war?.war.title}`
+    warsButton.setAttribute('aria-pressed', String(browsing || Boolean(war)))
+    if (isFree && (war || browsing)) makeRoom()
+  }
+
+  /** Fades the states that aren't known to have fought in the chosen year. */
+  function spotlightWar() {
+    const sides = war?.sidesIn(shownYear) ?? []
+    if (sides.length) map.highlight(sides)
+    else map.highlight()
+  }
+
+  /** Changes what the slider moves through, and the years written under it. */
+  function setAxis(steps: number[], ticks: number[]) {
+    axis = steps
+    slider.max = String(axis.length - 1)
+    element('ticks').classList.toggle('of-war', axis !== years)
+    element('ticks').replaceChildren(
+      ...ticks.map((year) => {
+        const tick = create('span', '', formatYear(year))
+        tick.style.setProperty('--at', String(changeIndex(axis, year) / (axis.length - 1)))
+        return tick
+      }),
+    )
+    const step = axis === years ? 'border change' : 'year'
+    previous.setAttribute('aria-label', `Previous ${step}`)
+    next.setAttribute('aria-label', `Next ${step}`)
+  }
+
+  let warEvents: Promise<WarEvents> | undefined
+  /** Shows a war and plays it, or only shows it if a year is given. */
+  async function selectWar(chosen: War, year?: number) {
+    stop()
+    warPanel.open(undefined)
+    const own = yearsOf(chosen)
+    browsing = true
+    war = undefined
+    warEvents ??= load<WarEvents>('war-events.json')
+    const choice = (latestChoice = Symbol())
+    const events = await warEvents
+      .then((all) => eventsOf(all, chosen))
+      .catch((error): WarEvent[] => {
+        console.error(error)
+        warEvents = undefined
+        return []
+      })
+    if (choice !== latestChoice) return
+    war = { war: chosen, events, sidesIn: createSides(chosen, events, territories) }
+    const count = Math.min(5, own.length)
+    setAxis(own, [...new Set(Array.from({ length: count }, (_, i) => own[Math.round((i * (own.length - 1)) / (count - 1))]))])
+    warPanel.open(war, own)
+    selected = {}
+    unfollow()
+    map.mark()
+    panel.close()
+    showWars()
+    // A link can have a year that the war doesn't.
+    show(year !== undefined && own.includes(year) ? year : chosen.start[0] < own[0] ? own[0] : chosen.start[0])
+    warPanel.render()
+    const sides = war.sidesIn(chosen.start[0])
+    const box = boxAroundEvents(events) ?? (sides.length ? boxAround(sides.flatMap((name) => landsOf(name, shownYear))) : undefined)
+    if (box) map.goTo(box)
+    if (year === undefined) play()
+  }
+  let latestChoice: symbol | undefined
+
+  function leaveWar() {
+    latestChoice = undefined
+    if (!war) return
+    stop()
+    war = undefined
+    warPanel.open(undefined)
+    map.events()
+    setAxis(years, TICKS)
+    showWars()
+  }
+
+  /** Closes what the panel shows. A state that was opened from a war goes back to the war. */
+  function dismiss() {
+    if (!selected.state && !selected.place) {
+      browsing = false
+      leaveWar()
+      show(shownYear)
+    }
+    clear()
+  }
+
+  function openEvent(event: WarEvent) {
+    stop()
+    if (selected.state || selected.place) clear()
+    warPanel.openEvent(event)
+  }
+
+  warsButton.addEventListener('click', () => {
+    if (browsing && !war && !selected.state && !selected.place) return dismiss()
+    leaveWar()
+    browsing = true
+    show(shownYear)
+    clear()
+  })
 
   /** On a phone the list and the panel share the same spot. */
   function makeRoom() {
@@ -197,6 +338,7 @@ async function start() {
     unfollow()
     map.highlight()
     map.mark(place)
+    showWars()
     panel.open(periods)
     updatePanel()
     saveAddress()
@@ -217,6 +359,7 @@ async function start() {
     map.mark()
     highlightedPlace = place ?? (label?.geometry.coordinates as Place | undefined)
     map.highlight([state], highlightedPlace)
+    showWars()
     panel.open(periods, {
       name: state,
       onPlace: place && (() => selectPlace(place, state)),
@@ -252,7 +395,7 @@ async function start() {
   window.addEventListener('keydown', ({ key }) => {
     if (key !== 'Escape') return
     // The first Escape closes the panel, and the next one closes the list.
-    if (selected.state || selected.place) clear()
+    if (selected.state || selected.place || war || browsing) dismiss()
     else landList.close()
   })
 
@@ -286,26 +429,36 @@ async function start() {
     const lands = landsOf(name, shownYear)
     if (!selected.view) map.goTo(territories[index].empire === name ? boxAround(lands) : box)
   }
-  createSearchBox(element('search'), createSearch(territories), goToEntry)
+  const searchStates = createSearch(territories)
+  createSearchBox(element('search'), (query) => {
+    const states = searchStates(query).map(({ entry, hint, rank }) => ({
+      rank, hint, name: entry.name, range: formatRange(entry.from, entry.to), onPick: () => goToEntry(entry),
+    }))
+    const found = searchWars(query).map(({ war, rank, alias }) => ({
+      rank, hint: alias ? `War, also called ${alias}` : 'War', name: war.title, range: formatRange(war.start[0], endYear(war)), onPick: () => selectWar(war),
+    }))
+    // Equally good states come before wars, because the sort is stable.
+    return [...states, ...found].sort((a, b) => a.rank - b.rank).slice(0, MOST_FOUND) satisfies Suggestion[]
+  })
 
-  const step = (by: number) => show(years[Math.min(last, Math.max(0, drawn! + by))])
+  const step = (by: number) => show(axis[Math.min(axis.length - 1, Math.max(0, position + by))])
 
-  slider.max = String(last)
   slider.addEventListener('input', () => {
     stop()
-    show(years[Number(slider.value)])
+    show(axis[Number(slider.value)])
   })
   previous.addEventListener('click', () => (stop(), step(-1)))
   next.addEventListener('click', () => (stop(), step(1)))
-  playButton.addEventListener('click', () => {
-    if (timer !== undefined) return stop()
-    if (drawn === last) show(years[0])
+  function play() {
+    stop()
+    if (position === axis.length - 1) show(axis[0])
     playButton.textContent = 'Pause'
     timer = window.setInterval(() => {
       step(1)
-      if (drawn === last) stop()
-    }, STEP_MS)
-  })
+      if (position === axis.length - 1) stop()
+    }, war ? Math.max(STEP_MS, Math.min(WAR_STEP_MS, WAR_MS / axis.length)) : STEP_MS)
+  }
+  playButton.addEventListener('click', () => (timer === undefined ? play() : stop()))
 
   const applyTyped = () => show(parseYear(yearInput.value) ?? shownYear)
   yearInput.addEventListener('focus', () => (stop(), yearInput.select()))
@@ -316,8 +469,11 @@ async function start() {
   })
 
   function showAddress() {
-    const { year = START_YEAR, place, state, view } = parseAddress(decodeURIComponent(location.hash.slice(1)))
+    const { year = START_YEAR, place, state, view, war: title } = parseAddress(decodeURIComponent(location.hash.slice(1)))
     stop()
+    const linked = wars.find((war) => war.title === title)
+    if (linked) return selectWar(linked, year)
+    leaveWar()
     show(year)
     if (state) selectState(state, undefined, view)
     else if (place) selectPlace(place)
@@ -325,12 +481,7 @@ async function start() {
   }
   window.addEventListener('hashchange', showAddress)
 
-  for (const year of TICKS) {
-    const tick = document.createElement('span')
-    tick.textContent = formatYear(year)
-    tick.style.setProperty('--at', String(changeIndex(years, year) / last))
-    element('ticks').append(tick)
-  }
+  setAxis(years, TICKS)
 
   // Shown first, because it takes room from the panel, which scrolls its list to the chosen year.
   form.hidden = false
