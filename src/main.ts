@@ -24,7 +24,7 @@ import { createTree, landTree, type TreeKind } from './tree.ts'
 import { create } from './dom.ts'
 import { createWarPanel, type ShownWar } from './warpanel.ts'
 import { boxAroundEvents, createSides, createWarSearch, endYear, eventsIn, eventsOf, isAt, yearsOf } from './wars.ts'
-import { changeIndex, changeYears, formatAddress, formatRange, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR, type View } from './timeline.ts'
+import { changeIndex, changeYears, formatAddress, formatRange, formatYear, LAST_DAY, LAST_YEAR, parseAddress, parseYear, START_YEAR, type View } from './timeline.ts'
 
 type Place = [number, number]
 
@@ -41,6 +41,8 @@ const status = element('status')
 const form = element<HTMLFormElement>('timeline')
 const slider = element<HTMLInputElement>('slider')
 const yearInput = element<HTMLInputElement>('year')
+const asOf = element('as-of')
+asOf.textContent = `as of ${LAST_DAY}`
 const playButton = element<HTMLButtonElement>('play')
 const previous = element<HTMLButtonElement>('previous')
 const next = element<HTMLButtonElement>('next')
@@ -120,6 +122,7 @@ async function start() {
     slider.value = String(position)
     slider.setAttribute('aria-valuetext', formatYear(year))
     yearInput.value = formatYear(year)
+    asOf.hidden = year !== LAST_YEAR
     previous.disabled = position === 0
     next.disabled = position === axis.length - 1
     const isNow = ({ properties: { from, to } }: { properties: { from: number; to: number } }) => from <= year && year <= to

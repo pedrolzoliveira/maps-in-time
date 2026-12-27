@@ -6,7 +6,9 @@ import { feature } from 'topojson-client'
 import { CLAIMED_LANDS } from '../../data/claims.ts'
 import { OCCUPATIONS } from '../../data/control.ts'
 import { CORRECTIONS } from '../../data/corrections.ts'
+import { NEW_PAGES, RECENT, SOURCE_ENDS } from '../../data/recent.ts'
 import { PALETTE } from '../../src/palette.ts'
+import { LAST_YEAR } from '../../src/timeline.ts'
 import { claimOutlines } from './claims.ts'
 import { assignColors, colorKey, type Shape } from './colors.ts'
 import { correct, labelSpots, occupationOutlines } from './control.ts'
@@ -31,15 +33,26 @@ territories.features = await correct(territories.features, CORRECTIONS)
 
 // TopoJSON stores each shared border once, across neighbours and across years. That keeps
 // neighbours aligned after simplifying and makes the file about four times smaller than GeoJSON.
-const files = await mapshaper.applyCommands(
-  '-i territories.json snap ' +
-    '-simplify visvalingam weighted interval=2km keep-shapes ' +
-    '-o out.json format=topojson quantization=100000',
-  { 'territories.json': JSON.stringify(territories) },
-)
-const topology = JSON.parse(files['out.json'].toString())
+async function simplify() {
+  const files = await mapshaper.applyCommands(
+    '-i territories.json snap ' +
+      '-simplify visvalingam weighted interval=2km keep-shapes ' +
+      '-o out.json format=topojson quantization=100000',
+    { 'territories.json': JSON.stringify(territories) },
+  )
+  return JSON.parse(files['out.json'].toString())
+}
+
+// The colors come from the years of the source, so that adding a year doesn't change them all.
+const colors = assignColors((await simplify()).objects.territories.geometries, PALETTE.length)
+
+for (const { properties } of territories.features) if (properties.to === SOURCE_ENDS) properties.to = LAST_YEAR
+territories.features = await correct(territories.features, RECENT)
+for (const { name, from, ...page } of NEW_PAGES)
+  for (const { properties } of territories.features) if (properties.name === name && properties.from >= from) Object.assign(properties, page)
+
+const topology = await simplify()
 const shapes: Shape[] = topology.objects.territories.geometries
-const colors = assignColors(shapes, PALETTE.length)
 for (const { properties } of shapes) properties.color = colors.get(colorKey(properties))
 const { features } = feature(topology, topology.objects.territories) as unknown as typeof territories
 await mkdir('public/data', { recursive: true })

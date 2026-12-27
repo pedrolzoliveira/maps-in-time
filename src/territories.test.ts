@@ -13,7 +13,7 @@ test('shows the territories of the chosen year only', () => {
 })
 
 test('every territory has one label with usable coordinates', () => {
-  for (const year of [-3400, 1, 1800, 2024]) {
+  for (const year of [-3400, 1, 1800, 2024, 2026]) {
     const { borders, labels } = at(year)
     assert.ok(borders.features.length > 0)
     assert.equal(labels.features.length, borders.features.length)

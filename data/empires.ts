@@ -94,9 +94,9 @@ export const MEMBERS: Member[] = [
   member('Batavian Republic', 'Dutch Gold Coast', 1796, 1810),
   member('Netherlands', 'Dutch Gold Coast', 1815, 1872),
   member('Netherlands', 'Netherlands Antilles', 1815, 2013),
-  member('Netherlands', 'Aruba', 1986, 2024),
-  member('Netherlands', 'Curaçao', 2010, 2024),
-  member('Netherlands', 'Sint Maarten', 2010, 2024),
+  member('Netherlands', 'Aruba', 1986, 2026),
+  member('Netherlands', 'Curaçao', 2010, 2026),
+  member('Netherlands', 'Sint Maarten', 2010, 2026),
 
   member('Denmark-Norway', 'Danish Gold Coast', 1658, 1813),
   member('Denmark-Norway', 'Danish India', 1620, 1813),

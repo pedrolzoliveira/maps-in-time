@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { changeIndex, changeYears, formatAddress, formatYear, parseAddress, parseYear } from './timeline.ts'
+import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear } from './timeline.ts'
 
 test('a change happens when a range starts and the year after it ends', () => {
-  assert.deepEqual(changeYears([{ from: 1800, to: 1805 }, { from: 1806, to: 2024 }]), [1800, 1806])
+  assert.deepEqual(changeYears([{ from: 1800, to: 1805 }, { from: 1806, to: LAST_YEAR }]), [1800, 1806])
 })
 
 test('there is no year 0', () => {
@@ -19,11 +19,11 @@ test('finds the borders in force in a year', () => {
 test('reads the years people type', () => {
   assert.deepEqual(['1800', ' 500 BCE ', '44bc', '-500', '79 AD'].map(parseYear), [1800, -500, -44, -500, 79])
   assert.deepEqual(['', 'soon', '18000'].map(parseYear), [undefined, undefined, undefined])
-  assert.deepEqual(['9999', '5000 BCE'].map(parseYear), [2024, -3400])
+  assert.deepEqual(['9999', '5000 BCE'].map(parseYear), [LAST_YEAR, -3400])
 })
 
 test('every formatted year can be read back', () => {
-  for (const year of [-3400, -1, 1, 999, 1000, 2024]) assert.equal(parseYear(formatYear(year)), year)
+  for (const year of [-3400, -1, 1, 999, 1000, LAST_YEAR]) assert.equal(parseYear(formatYear(year)), year)
 })
 
 test('an address keeps the year and the selected place or state', () => {

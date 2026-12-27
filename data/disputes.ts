@@ -1,8 +1,8 @@
 import type { Source } from './control.ts'
 
 /**
- * Territorial disputes to mark on the map, written by hand. Each one describes the situation up to 2024,
- * the last year of the border data, says who holds and who claims the land, and takes no side.
+ * Territorial disputes to mark on the map, written by hand. Each one describes the situation up to the
+ * end of 2026, says who holds and who claims the land, and takes no side.
  */
 export interface Dispute {
   name: string
@@ -38,7 +38,7 @@ export const DISPUTES = {
   crimea: {
     name: 'Crimea',
     from: 2014,
-    to: 2024,
+    to: 2026,
     heldBy: 'Russia',
     claimedBy: 'Ukraine and Russia',
     claims: [
@@ -68,7 +68,7 @@ export const DISPUTES = {
   kashmir: {
     name: 'Kashmir',
     from: 1947,
-    to: 2024,
+    to: 2026,
     heldBy: 'India, Pakistan and China, each in part',
     claimedBy: 'India, Pakistan and China',
     claims: [
@@ -100,7 +100,7 @@ export const DISPUTES = {
   westBank: {
     name: 'West Bank',
     from: 1967,
-    to: 2024,
+    to: 2026,
     heldBy: 'Israel, with limited Palestinian self-rule in parts since the 1990s',
     claimedBy: 'Palestinians, and Israel in part',
     claims: [
@@ -120,19 +120,24 @@ export const DISPUTES = {
   gaza: {
     name: 'Gaza Strip',
     from: 1967,
-    to: 2024,
-    heldBy: 'Israel until 2005. Hamas has governed since 2007, with Israeli forces inside since 2023',
+    to: 2026,
+    heldBy: 'Israel until 2005. Hamas has governed since 2007, but Israel has held more than half since the ceasefire of October 2025',
     claimedBy: 'Palestinians',
     claims: [
       PALESTINIANS,
     ],
-    note: 'Israel occupied Gaza in the 1967 war and withdrew its troops and settlements by 2005. Whether it still counts as occupied is disputed. The International Court of Justice found in 2024 that Israel kept key controls and still had obligations there.',
-    sources: [{ title: 'ICJ advisory opinion, 2024', url: 'https://icj-cij.org/node/204176' }],
+    note: 'Israel occupied Gaza in the 1967 war and withdrew its troops and settlements by 2005. Whether it still counts as occupied is disputed. The International Court of Justice found in 2024 that Israel kept key controls and still had obligations there. In November 2025 the UN Security Council backed an international Board of Peace and a Palestinian committee to run Gaza, but the committee had not taken over by December 2026.',
+    sources: [
+      { title: 'ICJ advisory opinion, 2024', url: 'https://icj-cij.org/node/204176' },
+      wiki('Yellow Line (Gaza)'),
+      wiki('Gaza Strip under Resolution 2803'),
+      { title: "FDD's Long War Journal, December 2026", url: 'https://www.longwarjournal.org/archives/2026/12/new-israeli-pm-moves-to-empower-gaza-board-of-peace-idf-reports-33-ceasefire-violations-nov-25-to-dec-22.php' },
+    ],
   },
   golan: {
     name: 'Golan Heights',
     from: 1967,
-    to: 2024,
+    to: 2026,
     heldBy: 'Israel',
     claimedBy: 'Syria and Israel',
     claims: [
@@ -156,7 +161,7 @@ export const DISPUTES = {
   westernSahara: {
     name: 'Western Sahara',
     from: 1976,
-    to: 2024,
+    to: 2026,
     heldBy: 'Morocco for about 80%, and the Polisario Front for the rest',
     claimedBy: 'Morocco and the Sahrawi Arab Democratic Republic',
     claims: [
@@ -174,8 +179,9 @@ export const DISPUTES = {
         sources: [{ title: 'Proclamation, 1976 (in French)', url: 'https://mjp.univ-perp.fr/constit/eh1976.htm' }],
       },
     ],
-    note: 'Spain left in 1976. Mauritania also claimed part of the territory until 1979. The UN lists it as a non-self-governing territory, and a planned referendum has never been held.',
+    note: 'Spain left in 1976. Mauritania also claimed part of the territory until 1979. The UN lists it as a non-self-governing territory, and a planned referendum has never been held. The UN mission there ended in 2026, when the Security Council did not agree to extend it.',
     sources: [
+      { title: 'UN press release, 2026', url: 'https://press.un.org/en/2026/sc16498' },
       { title: 'UN mission background', url: 'https://minurso.unmissions.org/background' },
       { title: 'Middle East Institute', url: 'https://mei.edu/backgrounder/western-sahara/' },
     ],
@@ -183,7 +189,7 @@ export const DISPUTES = {
   taiwan: {
     name: 'Taiwan',
     from: 1949,
-    to: 2024,
+    to: 2026,
     heldBy: 'The Republic of China, usually called Taiwan',
     claimedBy: "The Republic of China and the People's Republic of China",
     claims: [

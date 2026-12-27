@@ -142,7 +142,8 @@ Search names are in `data/aliases.ts`. How the borders, disputes and claims are 
 ## Data
 
 Borders come from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplified for this project.
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplified for this project. It ends in 2024. The years 2025 and 2026 carry its last borders forward, with the largest changes
+added by hand from the sources that the map links to. 2026 goes up to 27 December.
 See [data/README.md](data/README.md) for the changes, the known limits, and how to rebuild the file.
 
 The previews in the panel, and what a war's page says about each year, are loaded from Wikipedia in the visitor's browser. Their text is under
