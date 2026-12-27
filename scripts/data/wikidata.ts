@@ -15,24 +15,15 @@ export interface SuccessionState {
 /** States by Wikidata id. */
 export type SuccessionData = Record<string, SuccessionState>
 
-interface Snak {
-  snaktype: string
-  datavalue?: { value: { id?: string; time?: string; precision?: number } }
+/** One statement in Wikidata: a state, a property, the other state, and when. */
+export interface Statement {
+  item: string
+  property: string
+  other: string
+  year?: number
 }
 
-export interface Claim {
-  rank: 'preferred' | 'normal' | 'deprecated'
-  mainsnak: Snak
-  qualifiers?: Record<string, Snak[]>
-}
-
-export interface Item {
-  id: string
-  labels?: Record<string, { value: string }>
-  claims?: Record<string, Claim[]>
-}
-
-const PROPERTIES: Record<string, { side: 'before' | 'after'; kind: Kind }> = {
+export const PROPERTIES: Record<string, { side: 'before' | 'after'; kind: Kind }> = {
   P1365: { side: 'before', kind: 'replaced' },
   P1366: { side: 'after', kind: 'replaced' },
   P807: { side: 'before', kind: 'separated' },
@@ -42,58 +33,51 @@ const PROPERTIES: Record<string, { side: 'before' | 'after'; kind: Kind }> = {
 }
 /** Strongest first. Two states can be linked in several ways, and only the strongest is kept. */
 const STRENGTH: Kind[] = ['replaced', 'separated', 'merged', 'followed']
-const YEAR_PRECISION = 9
 
-/** Reads "+1453-05-29T00:00:00Z". Returns undefined for a date that is only known to the decade or century. */
-export function yearOf({ datavalue }: Snak): number | undefined {
-  const { time, precision = 0 } = datavalue?.value ?? {}
-  const match = /^([+-]\d+)-/.exec(time ?? '')
-  return match && precision >= YEAR_PRECISION ? Number(match[1]) || undefined : undefined
+/** Reads "1453-05-29T00:00:00Z". The query service has a year 0 for 1 BCE, and this project doesn't. */
+export function yearOf(time?: string): number | undefined {
+  const match = /^([+-]?\d+)-/.exec(time ?? '')
+  if (!match) return
+  const year = Number(match[1])
+  return year > 0 ? year : year - 1
 }
 
-const claimsOf = ({ claims }: Item, property: string) => (claims?.[property] ?? []).filter(({ rank }) => rank !== 'deprecated')
-
-function yearsOf(item: Item, property: string): number[] {
-  const claims = claimsOf(item, property)
-  const preferred = claims.filter(({ rank }) => rank === 'preferred')
-  return (preferred.length ? preferred : claims).flatMap(({ mainsnak }) => yearOf(mainsnak) ?? [])
-}
-
-/** The items that an item is linked to. */
-export const linkedIds = (item: Item): string[] =>
-  Object.keys(PROPERTIES).flatMap((property) => claimsOf(item, property).flatMap(({ mainsnak }) => mainsnak.datavalue?.value.id ?? []))
-
-/** Collects the links between items. Wikidata often has a link on only one of the two, so each counts for both. */
-export function toSuccession(items: Item[]): SuccessionData {
+/** Collects the links between states. Wikidata often has a link on only one of the two, so each counts for both. */
+export function toSuccession(states: Map<string, SuccessionState>, statements: Statement[]): SuccessionData {
   const data: SuccessionData = {}
-  for (const item of items) {
-    const from = yearsOf(item, 'P571')
-    const to = yearsOf(item, 'P576')
-    data[item.id] = {
-      name: item.labels?.en?.value ?? item.labels?.mul?.value ?? item.id,
-      ...(from.length && { from: Math.min(...from) }),
-      ...(to.length && { to: Math.max(...to) }),
-    }
-  }
   const add = (id: string, side: 'before' | 'after', link: SuccessionLink) => {
-    const links = (data[id][side] ??= [])
+    const links = ((data[id] ??= { ...states.get(id)! })[side] ??= [])
     const known = links.findIndex(([other]) => other === link[0])
-    if (known === -1) links.push(link)
-    else if (STRENGTH.indexOf(link[1]) < STRENGTH.indexOf(links[known][1]) || (link[1] === links[known][1] && link[2] && !links[known][2]))
-      links[known] = link
+    if (known === -1) return links.push(link)
+    const stronger = STRENGTH.indexOf(links[known][1]) - STRENGTH.indexOf(link[1])
+    if (stronger > 0 || (stronger === 0 && !links[known][2])) links[known] = link
   }
-  for (const item of items) {
-    for (const [property, { side, kind }] of Object.entries(PROPERTIES)) {
-      for (const { mainsnak, qualifiers } of claimsOf(item, property)) {
-        const other = mainsnak.datavalue?.value.id
-        if (!other || other === item.id || !data[other]) continue
-        const snak = qualifiers?.P585?.[0] ?? qualifiers?.P580?.[0]
-        const year = snak && yearOf(snak)
-        const link = (id: string): SuccessionLink => (year ? [id, kind, year] : [id, kind])
-        add(item.id, side, link(other))
-        add(other, side === 'before' ? 'after' : 'before', link(item.id))
-      }
-    }
+  for (const { item, property, other, year } of statements) {
+    if (item === other || !states.has(item) || !states.has(other)) continue
+    const { side, kind } = PROPERTIES[property]
+    const link = (id: string): SuccessionLink => (year ? [id, kind, year] : [id, kind])
+    add(item, side, link(other))
+    add(other, side === 'before' ? 'after' : 'before', link(item))
   }
   return data
+}
+
+/**
+ * Leaves out what is not a clear succession of states. Off the map, Wikidata also links provinces, periods and cultures:
+ * these go if they have no dates, or if they only "follow" a state.
+ */
+export function withoutNoise(data: SuccessionData, onMap: Set<string>): SuccessionData {
+  const result: SuccessionData = {}
+  const isDated = (id: string) => data[id].from !== undefined || data[id].to !== undefined
+  const keep = (id: string) => (links: SuccessionLink[] = []) =>
+    links.filter(([other, kind]) => {
+      const outside = [id, other].filter((state) => !onMap.has(state))
+      return outside.every(isDated) && (!outside.length || kind !== 'followed')
+    })
+  for (const [id, { before, after, ...state }] of Object.entries(data)) {
+    const [earlier, later] = [before, after].map(keep(id))
+    if (earlier.length || later.length)
+      result[id] = { ...state, ...(earlier.length && { before: earlier }), ...(later.length && { after: later }) }
+  }
+  return result
 }

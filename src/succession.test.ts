@@ -19,7 +19,7 @@ const data: SuccessionData = {
   Q9: { name: 'Elsewhere', from: 400, before: [['Q3', 'followed']] },
 }
 const entries = toEntries(territories)
-const { stateOf, branches } = createSuccession(territories, entries, data)
+const { stateOf, branches } = createSuccession(territories, entries, data, ({ name }) => name.length)
 const names = (name: string, side: 'before' | 'after') =>
   branches(stateOf(entries.find((entry) => entry.name === name)!), side).map(({ state }) => state.name)
 
@@ -28,14 +28,20 @@ test('regimes of one state count as that state', () => {
   assert.deepEqual(names('Old', 'after'), ['Kingdom'])
 })
 
-test('of two states with one id, the closest in time is linked', () => {
-  assert.deepEqual(names('Kingdom', 'after'), ['Elsewhere', 'Twin'])
+test('of two states with one id, the closest in time is linked, and states on the map come first', () => {
+  assert.deepEqual(names('Kingdom', 'after'), ['Twin', 'Elsewhere'])
 })
 
 test('a state that is not on the map has no entry but keeps its links', () => {
-  const [elsewhere] = branches(stateOf(entries.find(({ name }) => name === 'Kingdom')!), 'after')
+  const [, elsewhere] = branches(stateOf(entries.find(({ name }) => name === 'Kingdom')!), 'after')
   assert.equal(elsewhere.state.entry, undefined)
   assert.deepEqual(branches(elsewhere.state, 'before').map(({ state }) => state.name), ['Kingdom'])
+})
+
+test('a state that ended before another began did not come from it', () => {
+  assert.deepEqual(names('Late Twin', 'before'), ['Kingdom'])
+  const odd = createSuccession(territories, entries, { Q3: { name: '', after: [['Q1', 'followed']] } }, () => 0)
+  assert.deepEqual(odd.branches(odd.stateOf(entries.find(({ name }) => name === 'Kingdom')!), 'after'), [])
 })
 
 test('a state without links has no branches', () => {

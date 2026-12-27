@@ -60,11 +60,24 @@ It is striped instead (see below).
 `src/lineage.ts` links states by land, not by historical succession. It takes the land a state held at its
 greatest extent and finds who held each part just before and just after. So conquerors and neighbours appear
 too, except where they only occupied the land (see above), and a successor that held none of the land does not.
-Hand-researched succession could replace this later.
+For succession, see below.
 
 The "Who held this land" view shows every link where at least 1% of either state's land passed between the two.
 Smaller ones are mostly slivers from simplified borders. A state too small for the grid that measures a worldwide
 empire, such as Malta, is looked up at one point inside it.
+
+## Who came from whom
+
+`public/data/succession.json` holds links between states from [Wikidata](https://www.wikidata.org), which is in the
+public domain (CC0). They are made by volunteers, so some are missing or debatable. The best place to fix one is Wikidata.
+
+- Links come from the properties "replaces", "replaced by", "separated from", "merged into", "follows" and
+  "followed by". The last two only give an order, so the view words them differently and lists them later.
+- A link that Wikidata has on only one of two states counts for both.
+- States that are not on the map are shown too, if they have a date and did more than "follow" another one.
+- More than a third of the states on the map have no link at all. The view says so and doesn't guess from land.
+
+`npm run data:succession` reads the links again.
 
 ## Rebuilding
 

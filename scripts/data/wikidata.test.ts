@@ -1,36 +1,46 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Claim, type Item, linkedIds, toSuccession, yearOf } from './wikidata.ts'
+import { toSuccession, withoutNoise, yearOf } from './wikidata.ts'
 
-const time = (time: string, precision = 11) => ({ snaktype: 'value', datavalue: { value: { time, precision } } })
-const link = (id: string, more: Partial<Claim> = {}): Claim => ({
-  rank: 'normal',
-  mainsnak: { snaktype: 'value', datavalue: { value: { id } } },
-  ...more,
-})
-const item = (id: string, claims: Item['claims'] = {}): Item => ({ id, labels: { en: { value: `State ${id}` } }, claims })
+const states = new Map(['Q1', 'Q2'].map((id) => [id, { name: `State ${id}` }]))
 
-test('a year is read only when it is known', () => {
-  assert.equal(yearOf(time('+1453-05-29T00:00:00Z')), 1453)
-  assert.equal(yearOf(time('-0221-01-01T00:00:00Z', 9)), -221)
-  assert.equal(yearOf(time('+1300-01-01T00:00:00Z', 7)), undefined)
-  assert.equal(yearOf({ snaktype: 'novalue' }), undefined)
+test('a year before the common era is one off in the query service', () => {
+  assert.equal(yearOf('1453-05-29T00:00:00Z'), 1453)
+  assert.equal(yearOf('-0220-01-01T00:00:00Z'), -221)
+  assert.equal(yearOf('0000-01-01T00:00:00Z'), -1)
+  assert.equal(yearOf(undefined), undefined)
 })
 
-test('a link on one item counts for both', () => {
-  const data = toSuccession([item('Q1', { P1366: [link('Q2', { qualifiers: { P585: [time('+1922-11-01T00:00:00Z')] } })] }), item('Q2')])
+test('a link on one state counts for both', () => {
+  const data = toSuccession(states, [{ item: 'Q1', property: 'P1366', other: 'Q2', year: 1922 }])
   assert.deepEqual(data.Q1.after, [['Q2', 'replaced', 1922]])
   assert.deepEqual(data.Q2.before, [['Q1', 'replaced', 1922]])
 })
 
-test('the strongest of several links is kept', () => {
-  const data = toSuccession([item('Q1', { P156: [link('Q2')], P1366: [link('Q2')] }), item('Q2', { P155: [link('Q1')] })])
-  assert.deepEqual(data.Q1.after, [['Q2', 'replaced']])
-  assert.deepEqual(data.Q2.before, [['Q1', 'replaced']])
+test('the strongest of several links is kept, with a year if there is one', () => {
+  const data = toSuccession(states, [
+    { item: 'Q1', property: 'P156', other: 'Q2', year: 1900 },
+    { item: 'Q1', property: 'P1366', other: 'Q2' },
+    { item: 'Q2', property: 'P1365', other: 'Q1', year: 1922 },
+  ])
+  assert.deepEqual(data.Q1, { name: 'State Q1', after: [['Q2', 'replaced', 1922]] })
 })
 
-test('deprecated links, links to itself and links to unread items are left out', () => {
-  const first = item('Q1', { P1366: [link('Q2', { rank: 'deprecated' }), link('Q1'), link('Q9')] })
-  assert.deepEqual(linkedIds(first), ['Q1', 'Q9'])
-  assert.deepEqual(toSuccession([first, item('Q2')]).Q1, { name: 'State Q1' })
+test('links to itself and to unnamed items are left out', () => {
+  const links = ['Q1', 'Q9'].map((other) => ({ item: 'Q1', property: 'P1366', other }))
+  assert.deepEqual(toSuccession(states, links), {})
+})
+
+test('off the map, only dated states that clearly succeeded another one stay', () => {
+  const data = toSuccession(
+    new Map([['Q1', { name: 'On the map' }], ['Q2', { name: 'Culture' }], ['Q3', { name: 'County', from: 1900 }], ['Q4', { name: 'State', to: 1900 }]]),
+    [
+      { item: 'Q1', property: 'P1366', other: 'Q2' },
+      { item: 'Q1', property: 'P156', other: 'Q3' },
+      { item: 'Q1', property: 'P1366', other: 'Q4' },
+    ],
+  )
+  const clean = withoutNoise(data, new Set(['Q1']))
+  assert.deepEqual(clean.Q1.after, [['Q4', 'replaced']])
+  assert.deepEqual(Object.keys(clean), ['Q1', 'Q4'])
 })

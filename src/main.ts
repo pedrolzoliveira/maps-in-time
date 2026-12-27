@@ -7,6 +7,7 @@ import type { SuccessionData } from '../scripts/data/wikidata.ts'
 import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, type OccupiedTopology, satelliteIn, satellitesOf } from './control.ts'
 import { type Disputes, disputeAt } from './disputes.ts'
 import { belongsTo, wholeOf } from './empires.ts'
+import { areaOf } from './geometry.ts'
 import { createLineages, type Lineage } from './lineage.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
@@ -57,7 +58,13 @@ async function start() {
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
   const lineageOf = createLineages(territories, geometryOf, boxAround, (index) => locate(index).place, occupied.features)
   const entries = toEntries(territories)
-  const succession = createSuccession(territories, entries, successions)
+  /** The area of its largest piece in the data, which is enough to put states in order. */
+  const sizes = new Map<Entry, number>()
+  const sizeOf = (entry: Entry) => {
+    if (!sizes.has(entry)) sizes.set(entry, Math.max(...entry.territories.map((index) => areaOf(geometryOf(index)))))
+    return sizes.get(entry)!
+  }
+  const succession = createSuccession(territories, entries, successions, sizeOf)
   const heldLand = landTree(({ name, from }) => lineageOf(name, from)!)
   const cameFrom: TreeKind<Successor> = {
     branches: succession.branches,

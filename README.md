@@ -51,8 +51,10 @@ Click a state, then choose how to follow it:
 
 * **On the map** outlines the land it held at its greatest extent and shows who held that land in any year
 * **Who held this land** branches out to the states that held its land before and after
+* **Who came from whom** branches out to the states it succeeded and the states that succeeded it, whether or not they shared land
 
-States are linked by shared land, not by historical succession. See [data/README.md](data/README.md).
+The first two link states by shared land. The last one uses the links that volunteers record in
+[Wikidata](https://www.wikidata.org), the database behind Wikipedia, which has gaps. See [data/README.md](data/README.md).
 
 ---
 
