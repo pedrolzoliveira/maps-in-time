@@ -11,6 +11,8 @@ export interface Territory {
   wiki?: string
   /** Wikidata item, such as "Q35355". */
   wikidata?: string
+  /** Position in the map's palette. Added after simplifying. */
+  color?: number
 }
 
 export type TerritoryFeature = Feature<Polygon | MultiPolygon, Territory>

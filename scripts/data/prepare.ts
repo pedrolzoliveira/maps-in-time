@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import mapshaper from 'mapshaper'
+import { PALETTE } from '../../src/palette.ts'
+import { assignColors, colorKey, type Shape } from './colors.ts'
 import { transform } from './transform.ts'
 
 const SOURCE = 'data/raw/cliopatria.geojson'
@@ -26,7 +28,11 @@ const files = await mapshaper.applyCommands(
     '-o out.json format=topojson quantization=100000',
   { 'territories.json': JSON.stringify(territories) },
 )
-const output = files['out.json']
+const topology = JSON.parse(files['out.json'].toString())
+const shapes: Shape[] = topology.objects.territories.geometries
+const colors = assignColors(shapes, PALETTE.length)
+for (const { properties } of shapes) properties.color = colors.get(colorKey(properties))
+const output = JSON.stringify(topology)
 
 await mkdir('public/data', { recursive: true })
 await writeFile(OUTPUT, output)

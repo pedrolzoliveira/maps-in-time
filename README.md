@@ -45,6 +45,23 @@ It represents the data as provided.
 
 ---
 
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org/) 22.18 or newer and [Git](https://git-scm.com/).
+
+```sh
+git clone https://github.com/pedrolzoliveira/maps-in-time.git
+cd maps-in-time
+npm install
+npm run dev
+```
+
+Then open the address it prints, usually http://localhost:5173. Press Ctrl+C to stop it.
+
+`npm test` runs the tests, and `npm run build` makes the static site in `dist/`.
+
+---
+
 ## Data
 
 Borders come from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), licensed under
