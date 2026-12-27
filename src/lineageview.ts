@@ -1,6 +1,6 @@
 import { create } from './dom.ts'
 import type { Entry } from './search.ts'
-import type { Lineage, Relative } from './lineage.ts'
+import type { Lineage, Occupant } from './lineage.ts'
 import { PALETTE } from './palette.ts'
 import { formatRange, formatYear, LAST_YEAR } from './timeline.ts'
 
@@ -31,7 +31,7 @@ export function createLineageView(onYear: (year: number) => void) {
   )
   let lineage: Lineage | undefined
 
-  function relatives(list: Relative[], detail: (relative: Relative) => string) {
+  function relatives(list: Occupant[], detail: (relative: Occupant) => string) {
     const items = create('ol', 'relatives')
     items.append(
       ...list.map((relative) => {
@@ -45,8 +45,8 @@ export function createLineageView(onYear: (year: number) => void) {
     return items
   }
 
-  function section(title: string, list: Relative[], empty: string) {
-    const detail = ({ share, year }: Relative) => `${formatShare(share)} · ${formatYear(year)}`
+  function section(title: string, list: Occupant[], empty: string) {
+    const detail = ({ share, year }: Occupant) => `${formatShare(share)} · ${formatYear(year)}`
     const nodes: HTMLElement[] = [create('h3', '', title)]
     if (!list.length) return [...nodes, create('p', 'tip', empty)]
     nodes.push(relatives(list.slice(0, SHORT), detail))

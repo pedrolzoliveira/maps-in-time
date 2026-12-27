@@ -62,6 +62,11 @@ greatest extent and finds who held each part just before and just after. So conq
 too, except where they only occupied the land (see above), and a successor that held none of the land does not.
 Hand-researched succession could replace this later.
 
+The family tree only shows links where at least 10% of either state's land passed between the two. That keeps
+Jamaica, which is a tiny part of the British Empire but came entirely out of it, and drops neighbours that only
+traded a border area. A few very small states, such as Malta and Singapore, are still missed, because a worldwide empire
+is measured in steps of half a degree.
+
 ## Rebuilding
 
 ```sh

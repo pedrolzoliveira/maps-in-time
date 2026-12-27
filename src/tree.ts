@@ -1,10 +1,12 @@
 import { create } from './dom.ts'
-import type { Lineage, Relative } from './lineage.ts'
+import { FAMILY_SHARE, type Lineage, type Relative } from './lineage.ts'
 import { formatShare } from './lineageview.ts'
 import type { Entry } from './search.ts'
 import { formatRange, formatYear } from './timeline.ts'
 
 const SHORT = 5
+/** How many smaller branches a click adds. A large empire can have dozens. */
+const MORE = 10
 const COLUMN = 264
 const ROW = 76
 const NODE = { width: 208, height: 62 }
@@ -41,7 +43,7 @@ export function createTree(
   const spots = new Map<Node, { x: number; y: number; button: HTMLElement }>()
 
   function grow(node: Node, side: Side) {
-    const children = lineageOf(node.entry)[side].map((link): Node => ({ entry: link.entry, link, hidden: [] }))
+    const children = lineageOf(node.entry).family[side].map((link): Node => ({ entry: link.entry, link, hidden: [] }))
     node.children = children.slice(0, SHORT)
     node.hidden = children.slice(SHORT)
   }
@@ -120,7 +122,7 @@ export function createTree(
         const button = create('button', 'node more', `${parent.node.hidden.length} smaller`)
         button.type = 'button'
         button.addEventListener('click', () => {
-          parent.node.children!.push(...parent.node.hidden.splice(0))
+          parent.node.children!.push(...parent.node.hidden.splice(0, MORE))
           redraw(parent.node, side)
         })
         put(button, parent.depth + 1, row)
@@ -154,8 +156,10 @@ export function createTree(
     main.type = 'button'
     main.append(create('strong', '', entry.name), create('span', '', formatRange(entry.from, entry.to)))
     if (link) {
-      const linked = `${formatShare(link.share)} of the land, ${formatYear(link.year)}`
-      const none = side === 'before' ? 'Nothing recorded before' : 'Nothing recorded after'
+      const { share, ownShare, year } = link
+      const land = share >= FAMILY_SHARE ? `${formatShare(share)} of the land` : `${formatShare(ownShare)} of its land`
+      const linked = `${land}, ${formatYear(year)}`
+      const none = side === 'before' ? 'No family before' : 'No family after'
       main.append(create('span', '', node.children?.length === 0 ? none : linked))
       const open = Boolean(node.children)
       main.setAttribute('aria-expanded', String(open))

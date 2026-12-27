@@ -145,6 +145,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
   treeNote.append(
     create('p', '', 'States that held this land earlier are on the left, and later ones are on the right. A thicker line means more land.'),
     create('p', '', 'Click a state to grow its branch. Click Map to follow it on the map.'),
+    create('p', '', 'A state counts as family if at least 10% of its own land, or of the other state’s land, passed between them.'),
     create('p', 'tip', 'States are linked by shared land, so conquerors and neighbours appear too. Occupied land since 1900 is left out.'),
   )
   content.append(summary, tabs, lineageView.root, treeNote, parts, preview.root, placeButton, tip, heading, list)
