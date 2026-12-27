@@ -103,8 +103,12 @@ async function start() {
     previous.disabled = index === 0
     next.disabled = index === last
     const isNow = ({ properties: { from, to } }: { properties: { from: number; to: number } }) => from <= year && year <= to
-    element('disputed-key').hidden = !disputes.features.some(isNow)
-    element('occupied-key').hidden = !occupied.features.some(isNow)
+    const hasDisputed = disputes.features.some(isNow)
+    const hasOccupied = occupied.features.some(isNow)
+    element('disputed-key').hidden = !hasDisputed
+    element('occupied-key').hidden = !hasOccupied
+    // Without a key above it, the button has to say what it lists.
+    element('lands-toggle').textContent = hasDisputed || hasOccupied ? 'Show list' : 'Occupied and disputed land'
     landList.update(year)
     updatePanel()
     saveAddress()
@@ -319,7 +323,7 @@ async function start() {
   // Shown first, because it takes room from the panel, which scrolls its list to the chosen year.
   form.hidden = false
   element('search').hidden = false
-  element('lands-toggle').hidden = false
+  element('keys').hidden = false
   ready = true
   showAddress()
   status.hidden = true
