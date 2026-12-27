@@ -1,12 +1,14 @@
 import type { Satellite, Source } from '../data/control.ts'
 import type { Dispute } from '../data/disputes.ts'
+import { EMPIRES } from '../data/empires.ts'
 import type { OccupationShape } from '../scripts/data/control.ts'
 import { statusOf, withArticle } from './control.ts'
 import { create, externalLink } from './dom.ts'
 import type { Period } from './history.ts'
+import { createLineageView, formatShare } from './lineageview.ts'
 import { createPreview } from './preview.ts'
 import type { Lineage } from './lineage.ts'
-import { createLineageView } from './lineageview.ts'
+import type { Part } from './territories.ts'
 import { formatRange, formatYear, type View } from './timeline.ts'
 
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
@@ -80,21 +82,40 @@ export interface StateView {
   view?: View
   /** Changes how the state is shown. */
   onView: (view?: View) => void
+  /** Selects another state, such as a part of this empire or the empire it was part of. */
+  onState: (name: string) => void
   /** Present when the state is followed on the map. */
   lineage?: Lineage
 }
 
+/** What the panel shows for one year, besides who held the place. */
+export interface YearView extends Status {
+  /** The parts of the selected empire. */
+  parts: Part[]
+  /** The part of it that was clicked. */
+  clicked?: string
+}
+
+/** The Wikipedia page for a state in a year, or for its other years if it has none then. */
+function wikiOf({ territories }: Period, name: string, year?: number) {
+  const own = territories.filter((territory) => territory.name === name)
+  const now = own.find(({ from, to }) => year && from <= year && year <= to) ?? own[0]
+  return now?.wiki ?? EMPIRES.find((empire) => empire.name === name)?.wiki
+}
+
+const SHORT = 6
 const TABS: [label: string, view?: View][] = [['About'], ['On the map', 'map'], ['Family tree', 'tree']]
 
 /**
  * The story of one place: who holds it in the chosen year, and everyone who held it before and after.
  * Or of one state: what it is, and the years it is on the map.
  */
-export function createPanel(root: HTMLElement, onYear: (year: number) => void, onClose: () => void) {
+export function createPanel(root: HTMLElement, onYear: (year: number) => void, onEmpire: (name: string) => void, onClose: () => void) {
   const content = create('div', 'content')
   const summary = create('div', 'summary')
   summary.setAttribute('aria-live', 'polite')
   const list = create('ol', 'periods')
+  const parts = create('div', 'parts')
   const close = create('button', 'close', '×')
   close.type = 'button'
   close.setAttribute('aria-label', 'Close')
@@ -126,12 +147,13 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     create('p', '', 'Click a state to grow its branch. Click Map to follow it on the map.'),
     create('p', 'tip', 'States are linked by shared land, so conquerors and neighbours appear too. Occupied land since 1900 is left out.'),
   )
-  content.append(summary, tabs, lineageView.root, treeNote, preview.root, placeButton, tip, heading, list)
+  content.append(summary, tabs, lineageView.root, treeNote, parts, preview.root, placeButton, tip, heading, list)
   root.replaceChildren(close, content)
 
   let state: StateView | undefined
   let periods: Period[] = []
   let current: Period | undefined
+  let allParts = false
 
   function scrollToCurrent() {
     const button = list.querySelector<HTMLElement>('[aria-current]')
@@ -139,8 +161,37 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     if (button) list.scrollTop = button.offsetTop - list.clientHeight / 2
   }
 
+  function showParts(year: number, all: Part[], clicked?: string) {
+    parts.hidden = all.length < 2 || Boolean(state?.view)
+    if (parts.hidden) return
+    const items = create('ul', 'relatives')
+    items.append(
+      ...(allParts ? all : all.slice(0, SHORT)).map(({ name, unnamed, share }) => {
+        const row = create(unnamed ? 'p' : 'button', '')
+        const scattered = EMPIRES.some((empire) => empire.name === name && empire.scattered)
+        row.append(create('span', '', unnamed && scattered ? 'Other lands' : name), create('span', 'range', formatShare(share)))
+        if (!unnamed) {
+          row.title = `Show only ${name}`
+          row.addEventListener('click', () => state?.onState(name))
+        }
+        const item = create('li', name === clicked ? 'clicked' : '')
+        item.append(row)
+        return item
+      }),
+    )
+    parts.replaceChildren(create('h3', '', `Parts in ${formatYear(year)}`), items)
+    if (allParts || all.length <= SHORT) return
+    const more = create('button', 'more', `Show ${all.length - SHORT} more`)
+    more.type = 'button'
+    more.addEventListener('click', () => {
+      allParts = true
+      showParts(year, all, clicked)
+    })
+    parts.append(more)
+  }
+
   function summarizeAbsent(name: string, year: number) {
-    preview.show(periods[0].territories[0].wiki)
+    preview.show(wikiOf(periods[0], name))
     summary.replaceChildren(create('h2', '', name), create('p', 'dates', `Not on the map in ${formatYear(year)}`))
   }
 
@@ -148,7 +199,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     const { dispute } = status
     const extra = describe(status)
     const territory = period.territories.find(({ from, to }) => from <= year && year <= to)
-    preview.show(territory?.wiki)
+    preview.show(period.name && wikiOf(period, period.name, year))
     if (!territory) {
       summary.replaceChildren(
         create('h2', '', dispute?.name ?? 'No state on record'),
@@ -157,10 +208,17 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       )
       return
     }
-    const { name, memberOf = [] } = territory
+    const name = period.name!
+    const { empire } = territory
     summary.replaceChildren(create('h2', '', name), create('p', 'dates', formatRange(period.from, period.to)))
-    const empires = memberOf.map(withoutParentheses).filter((empire) => empire !== name)
-    if (empires.length) summary.append(create('p', '', `Part of: ${empires.join(', ')}`))
+    if (empire && empire !== name) {
+      const line = create('p', '', 'Part of: ')
+      const whole = create('button', 'link', empire)
+      whole.type = 'button'
+      whole.addEventListener('click', () => (state ? state.onState(empire) : onEmpire(empire)))
+      line.append(whole)
+      summary.append(line)
+    }
     summary.append(...extra)
   }
 
@@ -180,6 +238,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       if (state?.lineage) lineageView.open(state.lineage)
       content.scrollTop = 0
       current = undefined
+      allParts = false
       list.replaceChildren(
         ...periods.map((period) => {
           const button = create('button', period.name ? '' : 'gap')
@@ -195,9 +254,10 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       root.hidden = false
     },
 
-    update(year: number, status: Status) {
+    update(year: number, { parts, clicked, ...status }: YearView) {
       const index = periods.findIndex(({ from, to }) => from <= year && year <= to)
       const period: Period | undefined = periods[index]
+      showParts(year, parts, clicked)
       if (state?.view === 'map') lineageView.update(year)
       if (period) summarize(period, year, status)
       else if (state) summarizeAbsent(state.name, year)

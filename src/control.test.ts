@@ -4,14 +4,15 @@ import { test } from 'node:test'
 import type { MultiPolygon, Polygon } from 'geojson'
 import { feature } from 'topojson-client'
 import { OCCUPATIONS, SATELLITES } from '../data/control.ts'
-import { decodeOccupied, occupationAt, occupationsBy, satelliteIn, satellitesOf, statusOf } from './control.ts'
+import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, satelliteIn, satellitesOf, statusOf } from './control.ts'
 import { createLineages } from './lineage.ts'
-import { atlas, type TerritoryTopology } from './territories.ts'
+import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
 
 const read = (file: string) => JSON.parse(readFileSync(`public/data/${file}`, 'utf8'))
-const occupied = decodeOccupied(read('occupied.topo.json'))
-const topology: TerritoryTopology = read('territories.topo.json')
-const { historyAt, geometryOf, boxOf } = atlas(topology)
+const data: TerritoryTopology = read('territories.topo.json')
+const occupied = groupOccupied(decodeOccupied(read('occupied.topo.json')), data.objects.territories.geometries.map(({ properties }) => properties))
+const topology = groupEmpires(data)
+const { historyAt, geometryOf, boxAround } = atlas(topology)
 const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
 
 const USA = 'United States of America'
@@ -38,6 +39,15 @@ test('lists what a country occupied in a year', () => {
   const names = occupationsBy(occupied, USA, 1945).map(({ name }) => name)
   for (const name of ['Greenland', 'Iceland', 'Germany', 'Austria']) assert.ok(names.includes(name), name)
   assert.deepEqual(occupationsBy(occupied, USA, 1960).map(({ name }) => name), ['Okinawa and nearby islands'])
+})
+
+test('an empire holds what its parts occupied', () => {
+  const names = (state: string, year: number) => occupationsBy(occupied, state, year).map(({ name }) => name)
+  assert.ok(names('British Empire', 1946).includes('Libya'))
+  assert.ok(names('British Africa', 1946).includes('Libya'))
+  assert.ok(names('Vichy France', 1944).includes('Southwestern Libya'))
+  assert.ok(names('French Fourth Republic', 1950).includes('Southwestern Libya'))
+  assert.ok(!names('Vichy France', 1950).length)
 })
 
 test('every occupation has an outline, an owner and sources', () => {
@@ -68,11 +78,13 @@ test('gives back land that the border data gives to the wrong country', () => {
 })
 
 test('the greatest extent of a state leaves out land it only occupied', () => {
-  const lineageOf = createLineages(territories, geometryOf, boxOf, occupied.features)
-  const { land, everyone } = lineageOf(USA, 1945)!
-  assert.ok(!occupationsBy(occupied, USA, territories[land].from).some(({ name }) => name === 'Greenland'))
+  const lineageOf = createLineages(territories, geometryOf, boxAround, occupied.features)
+  const { greatest, everyone } = lineageOf(USA, 1945)!
+  assert.ok(!occupationsBy(occupied, USA, greatest).some(({ name }) => name === 'Greenland'))
   assert.ok(!everyone.some(({ entry }) => entry.name === 'Greenland'))
-  assert.ok(territories[lineageOf('Nazi Germany', 1940)!.land].from < 1939)
+  assert.ok(lineageOf('Nazi Germany', 1940)!.greatest < 1939)
+  assert.ok(lineageOf('Empire of Japan', 1940)!.greatest < 1932)
+  assert.ok(lineageOf('British Empire', 1900)!.greatest > 1918)
   assert.ok(!lineageOf('Kingdom of Norway', 1930)!.after.some(({ entry }) => entry.name === 'Nazi Germany'))
 })
 

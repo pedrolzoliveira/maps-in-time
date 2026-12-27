@@ -4,6 +4,7 @@ import mapshaper from 'mapshaper'
 import { feature } from 'topojson-client'
 import type { Land, Occupation } from '../../data/control.ts'
 import type { Correction } from '../../data/corrections.ts'
+import { areaOf } from '../../src/geometry.ts'
 import { labelFor } from '../../src/territories.ts'
 import type { Territory, TerritoryFeature } from './transform.ts'
 
@@ -18,11 +19,19 @@ const boxSize = ([ring]: Position[][]) => {
   return size(xs) * size(ys)
 }
 
-/** Clipping leaves specks where two borders almost match. */
-export function withoutSpecks(polygons: Position[][][]): Position[][][] {
+/** Clipping leaves specks where two borders almost match. A small piece stays if it is a whole island of the holder. */
+export function withoutSpecks(polygons: Position[][][], holder: Position[][][] = []): Position[][][] {
   const sizes = polygons.map(boxSize)
   const largest = Math.max(...sizes)
-  return polygons.filter((_, i) => sizes[i] > largest / 200)
+  const islands = new Set(holder.map(sidesOf))
+  return polygons.filter((polygon, i) => sizes[i] > largest / 200 || islands.has(sidesOf(polygon)))
+}
+
+/** Where a piece starts and ends. Only a piece that wasn't cut keeps all four sides. */
+function sidesOf([ring]: Position[][]): string {
+  const xs = ring.map(([x]) => x)
+  const ys = ring.map(([, y]) => y)
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((side) => side.toFixed(2)).join()
 }
 
 /** Runs a mapshaper command on shapes and gives back one shape, or nothing if no land is left. */
@@ -128,18 +137,6 @@ export type OccupationShape = Omit<Occupation, 'years' | 'land' | 'except' | 'bo
   to: number
 }
 
-/** Area in square degrees at the equator. */
-export function areaOf(geometry: Shape): number {
-  let sum = 0
-  for (const ring of polygonsOf(geometry).flat()) {
-    for (let i = 1; i < ring.length; i++) {
-      const [[x1, y1], [x2, y2]] = [ring[i - 1], ring[i]]
-      sum += ((x2 - x1) * (Math.sin((y1 * Math.PI) / 180) + Math.sin((y2 * Math.PI) / 180)) * 90) / Math.PI
-    }
-  }
-  return Math.abs(sum)
-}
-
 /** The part of each occupied land that the occupier holds in the border data. */
 export async function occupationOutlines(
   shapes: Feature<Shape, Territory>[],
@@ -167,7 +164,7 @@ export async function occupationOutlines(
         for (const { geometry, properties } of rows) {
           const part = await inside(geometry, area)
           if (!part) continue
-          const outline: MultiPolygon = { type: 'MultiPolygon', coordinates: withoutSpecks(polygonsOf(part)) }
+          const outline: MultiPolygon = { type: 'MultiPolygon', coordinates: withoutSpecks(polygonsOf(part), polygonsOf(geometry)) }
           const size = areaOf(outline)
           // Where borders almost match, a sliver is left that nobody occupied.
           if (size < 0.005 * area.reduce((sum, shape) => sum + areaOf(shape), 0) && size < 0.3) continue
@@ -201,7 +198,7 @@ export async function labelSpots(
       if (!taken.length) return
       const own = await outside(geometry, taken.map(({ geometry }) => geometry))
       if (!own) return
-      const [lng, lat] = labelFor({ type: 'Feature', properties: { name }, geometry: own }).geometry.coordinates
+      const [lng, lat] = labelFor({ type: 'Feature', properties: { name, whole: name }, geometry: own }).geometry.coordinates
       spots.set(index, [Number(lng.toFixed(2)), Number(lat.toFixed(2))])
     }),
   )

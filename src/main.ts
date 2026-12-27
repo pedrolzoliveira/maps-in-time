@@ -3,14 +3,15 @@ import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
 import './style.css'
 import { SATELLITES } from '../data/control.ts'
-import { decodeOccupied, occupationAt, occupationsBy, type OccupiedTopology, satelliteIn, satellitesOf } from './control.ts'
+import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, type OccupiedTopology, satelliteIn, satellitesOf } from './control.ts'
 import { type Disputes, disputeAt } from './disputes.ts'
+import { belongsTo, wholeOf } from './empires.ts'
 import { createLineages, type Lineage } from './lineage.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
 import { createSearch, type Entry } from './search.ts'
 import { createSearchBox } from './searchbox.ts'
-import { atlas, type TerritoryTopology } from './territories.ts'
+import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
 import { createTree } from './tree.ts'
 import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR, type View } from './timeline.ts'
 
@@ -38,17 +39,20 @@ async function start() {
   // The map takes clicks as soon as it is there, which can be before the borders have loaded.
   let ready = false
   const borders = load<TerritoryTopology>('territories.topo.json')
-  const [disputes, occupied] = await Promise.all([
+  const [disputes, outlines] = await Promise.all([
     load<Disputes>('disputes.geo.json'),
     load<OccupiedTopology>('occupied.topo.json').then(decodeOccupied),
   ])
-  const [topology, map] = await Promise.all([
+  const [data, map] = await Promise.all([
     borders,
-    createMap('map', disputes, occupied, (place) => ready && selectAt(place), (place) => ready && selectPlace(place)),
+    createMap('map', disputes, (place) => ready && selectAt(place), (place) => ready && selectPlace(place)),
   ])
-  const { at, historyAt, historyOf, locate, geometryOf, boxOf } = atlas(topology)
+  const occupied = groupOccupied(outlines, data.objects.territories.geometries.map(({ properties }) => properties))
+  map.occupy(occupied)
+  const topology = groupEmpires(data)
+  const { at, historyAt, historyOf, locate, geometryOf, merged, boxAround, landsOf, partsOf } = atlas(topology)
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
-  const lineageOf = createLineages(territories, geometryOf, boxOf, occupied.features)
+  const lineageOf = createLineages(territories, geometryOf, boxAround, occupied.features)
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
     [...territories, ...SATELLITES, ...[...disputes.features, ...occupied.features].map(({ properties }) => properties)],
@@ -102,11 +106,13 @@ async function start() {
   }
   const saveAddress = () =>
     history.replaceState(null, '', `#${encodeURI(formatAddress({ year: shownYear, ...selected }))}`)
-  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), () => clear())
+  const panel = createPanel(element('panel'), (year) => (stop(), show(year)), (name) => selectState(name, selected.place), () => clear())
 
-  /** Who holds a place in the chosen year. If two states share it, the one with the given name. */
+  /** The territory at a place in the chosen year. If two states share it, the one with the given name. */
   const holderOf = (place: Place, name?: string) =>
-    historyAt(place, name).find(({ from, to }) => from <= shownYear && shownYear <= to)?.name
+    historyAt(place, name)
+      .find(({ from, to }) => from <= shownYear && shownYear <= to)
+      ?.territories.find(({ from, to }) => from <= shownYear && shownYear <= to)
 
   function updatePanel() {
     const { state, place } = selected
@@ -115,15 +121,18 @@ async function start() {
     const dispute = place && disputeAt(disputes, place, shownYear)
     const occupation = place && occupationAt(occupied, place, shownYear)
     const satellites = state ? satellitesOf(state, shownYear) : []
-    if (state && !selected.view) map.highlight(state, highlightedPlace, satellites.map((satellite) => satellite.state))
+    if (state && !selected.view) map.highlight([state], highlightedPlace, satellites.map((satellite) => satellite.state))
+    const holder = place && holderOf(place, state)
     // A state's panel only mentions what happened at the clicked place while that state holds it.
-    const isHeld = !state || (place && holderOf(place, state) === state)
+    const holds = !state || (holder && belongsTo(state, holder))
     panel.update(shownYear, {
-      dispute: isHeld ? dispute : undefined,
-      occupation: isHeld ? occupation : undefined,
+      dispute: holds ? dispute : undefined,
+      occupation: holds ? occupation : undefined,
       occupations: state ? occupationsBy(occupied, state, shownYear) : [],
       satellites,
       satellite: state ? satelliteIn(state, shownYear) : undefined,
+      parts: state ? partsOf(state, shownYear) : [],
+      clicked: holder?.name,
     })
   }
 
@@ -154,21 +163,30 @@ async function start() {
     selected = { state, place, view }
     unfollow()
     const lineage = view && lineageOf(state, shownYear)
-    const label = at(shownYear).labels.features.find(({ properties: { name } }) => name === state)
+    const labels = at(shownYear).labels.features
+    const label =
+      labels.find(({ properties: { name } }) => name === state) ??
+      labels.find(({ properties: { whole } }) => whole === state)
     map.mark()
     highlightedPlace = place ?? (label?.geometry.coordinates as Place | undefined)
-    map.highlight(state, highlightedPlace)
+    map.highlight([state], highlightedPlace)
     panel.open(periods, {
       name: state,
       onPlace: place && (() => selectPlace(place, state)),
       view,
       onView: (next) => selectState(state, place, next),
+      onState: (name) => {
+        const holder = place && holderOf(place, name)
+        if (holder && belongsTo(name, holder)) return selectState(name, place)
+        selectState(name)
+        map.goTo(boxAround(landsOf(name, shownYear)))
+      },
       lineage,
     })
     if (view === 'map' && lineage) {
       followed = lineage
-      map.outline(geometryOf(lineage.land))
-      map.goTo(boxOf(lineage.land))
+      map.outline(merged(lineage.land))
+      map.goTo(boxAround(lineage.land))
     }
     if (view === 'tree' && lineage) tree.open(lineage.entry)
     updatePanel()
@@ -176,8 +194,8 @@ async function start() {
   }
 
   function selectAt(place: Place) {
-    const state = holderOf(place)
-    if (state) selectState(state, place)
+    const holder = holderOf(place)
+    if (holder) selectState(wholeOf(holder), place)
     // Disputed land can have no state in the data, but it still has a story.
     else if (disputeAt(disputes, place, shownYear)) selectPlace(place)
     else clear()
@@ -193,7 +211,8 @@ async function start() {
     const { place, box } = locate(index)
     if (shownYear < from || shownYear > to) show(from)
     selectState(name, place, selected.view)
-    if (!selected.view) map.goTo(box)
+    const lands = landsOf(name, shownYear)
+    if (!selected.view) map.goTo(territories[index].empire === name ? boxAround(lands) : box)
   }
   createSearchBox(element('search'), createSearch(territories), goToEntry)
 

@@ -284,7 +284,13 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 .relatives { margin: 0 -0.5rem; }
 .relatives button { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; width: 100%; padding: 0.3rem 0.5rem; text-align: left; }
 .relatives .range { flex: none; }
-.lineage .more { padding: 0 0.5rem; margin-left: -0.5rem; color: var(--accent); }
+#panel .parts { flex: none; }
+.parts .relatives button, .parts .relatives p { height: auto; min-height: 2.25rem; font-size: 1rem; }
+#panel .parts .relatives p { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin: 0; padding: 0.3rem 0.5rem; }
+.parts .clicked { font-weight: 700; }
+#panel .link { height: auto; padding: 0; color: var(--accent); font-size: inherit; text-decoration: underline; }
+.parts .more { height: 2.25rem; font-size: 1rem; }
+.lineage .more, .parts .more { padding: 0 0.5rem; margin-left: -0.5rem; color: var(--accent); }
 .lineage details { margin-top: 1rem; }
 .lineage summary { min-height: 2.25rem; font-weight: 700; cursor: pointer; }
 
