@@ -148,7 +148,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     create('p', '', 'The states that held its land before it are on the left, and those that held it after are on the right. A thicker line means more land.'),
     create('p', '', 'Click a state to see who held its land in turn. In each box, “this land” is the land of the state it branches from, and the year is when most of it changed hands.'),
     create('p', '', 'Click Map to follow a state on the map.'),
-    create('p', 'tip', 'To keep this readable, a state is shown only if at least 10% of its own land, or of the other state’s land, passed between them. Occupied land since 1900 is left out.'),
+    create('p', 'tip', 'A state is left out only if less than 1% of its own land, and of the other state’s land, passed between them. Occupied land since 1900 is left out too.'),
   )
   const successionNote = create('div', 'tree-note')
   const wikidata = create('p', 'tip')

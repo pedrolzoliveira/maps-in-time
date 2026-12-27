@@ -1,5 +1,4 @@
 import { create } from './dom.ts'
-import type { Entry } from './search.ts'
 import type { Lineage, Occupant } from './lineage.ts'
 import { PALETTE } from './palette.ts'
 import { formatRange, formatYear, LAST_YEAR } from './timeline.ts'
@@ -45,17 +44,57 @@ export function createLineageView(onYear: (year: number) => void) {
     return items
   }
 
+  /** Shows the largest states, and the whole list on request. */
+  function expandable(largest: Occupant[], whole: Occupant[], detail: (relative: Occupant) => string) {
+    const box = create('div', '')
+    const show = (open: boolean) => {
+      box.replaceChildren(relatives(open ? whole : largest, detail))
+      if (whole.length <= largest.length) return
+      const toggle = button(open ? 'Show only the largest' : `Show all ${whole.length}`, () => {
+        show(!open)
+        box.querySelector<HTMLElement>('.more')!.focus({ preventScroll: true })
+      }, 'more')
+      toggle.setAttribute('aria-expanded', String(open))
+      box.append(toggle)
+    }
+    show(false)
+    return box
+  }
+
   function section(title: string, list: Occupant[], empty: string) {
     const detail = ({ share, year }: Occupant) => `${formatShare(share)} · ${formatYear(year)}`
-    const nodes: HTMLElement[] = [create('h3', '', title)]
-    if (!list.length) return [...nodes, create('p', 'tip', empty)]
-    nodes.push(relatives(list.slice(0, SHORT), detail))
-    if (list.length > SHORT) {
-      const more = button(`Show ${list.length - SHORT} more`, () => more.replaceWith(relatives(list.slice(SHORT), detail)), 'more')
-      nodes.push(more)
-    }
-    return nodes
+    return [
+      create('h3', '', title),
+      list.length ? expandable(list.slice(0, SHORT), list, detail) : create('p', 'tip', empty),
+    ]
   }
+
+  let allHolders = false
+  let shownYear: number | undefined
+  function showHolders(year: number) {
+    if (!lineage) return
+    shownYear = year
+    const holders = lineage.holders(year)
+    nowHeading.textContent = `On this land in ${formatYear(year)}`
+    now.replaceChildren(
+      ...(allHolders ? holders : holders.slice(0, SHORT)).map(({ name, share, color }) => {
+        const item = create('li', '')
+        const swatch = create('span', 'swatch')
+        swatch.style.background = PALETTE[color]
+        item.append(swatch, create('span', '', name), create('span', 'range', formatShare(share)))
+        return item
+      }),
+    )
+    if (!holders.length) now.append(create('li', 'range', 'No state on record'))
+    moreHolders.hidden = holders.length <= SHORT
+    moreHolders.textContent = allHolders ? 'Show only the largest' : `Show all ${holders.length}`
+    moreHolders.setAttribute('aria-expanded', String(allHolders))
+  }
+  const moreHolders = button('', () => {
+    allHolders = !allHolders
+    showHolders(shownYear!)
+  }, 'more')
+  now.after(moreHolders)
 
   return {
     root,
@@ -72,11 +111,17 @@ export function createLineageView(onYear: (year: number) => void) {
         jump('Greatest', greatest),
         entry.to === LAST_YEAR ? jump('Today', LAST_YEAR) : jump('Ended', entry.to),
       )
-      const all = create('details', '')
-      all.append(
-        create('summary', '', `All ${everyone.length} states that were on this land`),
-        relatives(everyone, ({ entry }: { entry: Entry }) => formatRange(entry.from, entry.to)),
-      )
+      allHolders = false
+      const largest = new Set([...everyone].sort((a, b) => b.share - a.share).slice(0, SHORT))
+      const all = [
+        create('h3', '', 'On this land over time'),
+        create('p', 'tip', 'The states that held the most of it, in order of appearance, with the largest part each one held.'),
+        expandable(
+          everyone.filter((state) => largest.has(state)),
+          everyone,
+          ({ entry, share }) => `${formatShare(share)} · ${formatRange(entry.from, entry.to)}`,
+        ),
+      ]
       rest.replaceChildren(
         create('p', 'tip', 'The lists below give the part of this land that changed hands, and the year around the change.'),
         ...section('Came before', before, 'The data has no state here just before it.'),
@@ -85,24 +130,9 @@ export function createLineageView(onYear: (year: number) => void) {
           after,
           entry.to === LAST_YEAR ? 'It still holds this land.' : 'The data has no state here just after it.',
         ),
-        ...(everyone.length ? [all] : []),
+        ...(everyone.length ? all : []),
       )
     },
-    update(year: number) {
-      if (!lineage) return
-      const holders = lineage.holders(year)
-      nowHeading.textContent = `On this land in ${formatYear(year)}`
-      now.replaceChildren(
-        ...holders.slice(0, SHORT).map(({ name, share, color }) => {
-          const item = create('li', '')
-          const swatch = create('span', 'swatch')
-          swatch.style.background = PALETTE[color]
-          item.append(swatch, create('span', '', name), create('span', 'range', formatShare(share)))
-          return item
-        }),
-      )
-      if (holders.length > SHORT) now.append(create('li', 'range', `and ${holders.length - SHORT} more`))
-      if (!holders.length) now.append(create('li', 'range', 'No state on record'))
-    },
+    update: showHolders,
   }
 }

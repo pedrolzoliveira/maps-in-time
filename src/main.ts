@@ -55,7 +55,7 @@ async function start() {
   const topology = groupEmpires(data)
   const { at, historyAt, historyOf, locate, geometryOf, merged, boxAround, landsOf, partsOf } = atlas(topology)
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
-  const lineageOf = createLineages(territories, geometryOf, boxAround, occupied.features)
+  const lineageOf = createLineages(territories, geometryOf, boxAround, (index) => locate(index).place, occupied.features)
   const entries = toEntries(territories)
   const succession = createSuccession(territories, entries, successions)
   const heldLand = landTree(({ name, from }) => lineageOf(name, from)!)
@@ -64,7 +64,8 @@ async function start() {
     none: { before: 'No predecessor in Wikidata', after: 'No successor in Wikidata' },
     current: 'It still exists',
     hint: { before: 'Show what it came from', after: 'Show what came from it' },
-    rest: 'more',
+    more: (count) => `Show ${count} more`,
+    less: 'Show fewer',
   }
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(

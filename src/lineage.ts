@@ -2,6 +2,7 @@ import type { MultiPolygon, Polygon, Position } from 'geojson'
 import type { Occupied } from './control.ts'
 import { type State, wholeOf } from './empires.ts'
 import { areaOf, RADIANS, ringsOf } from './geometry.ts'
+import { contains } from './history.ts'
 import { closestEntry, type Entry, toEntries } from './search.ts'
 import type { Box } from './territories.ts'
 import { yearAfter, yearBefore } from './timeline.ts'
@@ -55,8 +56,11 @@ const CELLS = 20_000
 /** Keeps the grid of a worldwide empire fine enough to find its small states. */
 const LARGEST_STEP = 0.5
 const SMALLEST_SHARE = 0.01
-/** The tree shows a state if the land that passed between the two is at least this part of either one's land. */
-export const LINKED_SHARE = 0.1
+/**
+ * The tree shows a state if the land that passed between the two is at least this part of either one's land.
+ * Less than this is mostly slivers from simplified borders.
+ */
+const LINKED_SHARE = 0.01
 /** How much larger a state's own land has to be in years with occupied land to count as its greatest extent. */
 const OCCUPIED_MARGIN = 1.1
 /** Land that was off the map for longer than this has no clear link to whoever held it before. */
@@ -94,6 +98,8 @@ export function createLineages(
   territories: State[],
   geometryOf: (index: number) => Polygon | MultiPolygon,
   boxAround: (indices: number[]) => Box,
+  /** A point inside a territory. */
+  placeIn: (index: number) => Position,
   occupied: Occupied['features'] = [],
 ): (name: string, year: number) => Lineage | undefined {
   const entries = toEntries(territories)
@@ -121,6 +127,12 @@ export function createLineages(
   function ownCells(index: number, box: Box, step: number): number[] {
     const taken = cellsOccupiedIn(index, box, step)
     return cellsIn(geometryOf(index), box, step).filter((cell) => !taken.has(cell))
+  }
+
+  function holds(index: number, place: Position): boolean {
+    const [west, south, east, north] = boxAround([index])
+    const [lng, lat] = place
+    return lng >= west && lng <= east && lat >= south && lat <= north && contains(geometryOf(index), place)
   }
 
   /** Finds the first year when an entry held the most land of its own, and its territories then. */
@@ -160,8 +172,25 @@ export function createLineages(
     const [west, south, east, north] = box
     const step = Math.min(LARGEST_STEP, Math.sqrt(((east - west) * (north - south)) / CELLS))
     const width = Math.ceil((east - west) / step)
-    const weight = (cell: number) => Math.cos((south + (Math.floor(cell / width) + 0.5) * step) * RADIANS)
-    const landCells = new Set(land.flatMap((index) => ownCells(index, box, step)))
+    const gridSize = width * Math.ceil((north - south) / step)
+
+    // A state too small to have a cell of its own, such as Malta, gets one at a point inside it, after the grid's cells.
+    const tiny: { place: Position; weight: number }[] = []
+    const placed = new Set<Entry>()
+    territories.forEach((_, index) => {
+      const [w, s, e, n] = boxAround([index])
+      if (w > east || e < west || s > north || n < south || e - w > 2 * step || n - s > 2 * step) return
+      const state = partOf[index]
+      if (placed.has(state) || cellsIn(geometryOf(index), box, step).length) return
+      const place = placeIn(index)
+      if (!land.some((part) => holds(part, place))) return
+      placed.add(state)
+      tiny.push({ place, weight: areaOf(geometryOf(index)) / step ** 2 })
+    })
+    const tinyIn = (index: number) => tiny.flatMap(({ place }, i) => (holds(index, place) ? [gridSize + i] : []))
+    const weight = (cell: number) =>
+      cell < gridSize ? Math.cos((south + (Math.floor(cell / width) + 0.5) * step) * RADIANS) : tiny[cell - gridSize].weight
+    const landCells = new Set(land.flatMap((index) => [...ownCells(index, box, step), ...tinyIn(index)]))
     let total = 0
     for (const cell of landCells) total += weight(cell)
 
@@ -169,7 +198,7 @@ export function createLineages(
     const last = new Map<number, number>()
     for (const index of entry.territories) {
       const { from, to } = territories[index]
-      for (const cell of ownCells(index, box, step)) {
+      for (const cell of [...ownCells(index, box, step), ...tinyIn(index)]) {
         first.set(cell, Math.min(first.get(cell) ?? Infinity, from))
         last.set(cell, Math.max(last.get(cell) ?? -Infinity, to))
       }
@@ -185,7 +214,7 @@ export function createLineages(
       const { from, to } = territory
       let held = 0
       const taken = cellsOccupiedIn(index, box, step)
-      for (const cell of cellsIn(geometryOf(index), box, step)) {
+      for (const cell of [...cellsIn(geometryOf(index), box, step), ...tinyIn(index)]) {
         if (!landCells.has(cell)) continue
         held += weight(cell)
         if (own.has(index) || taken.has(cell)) continue

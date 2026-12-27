@@ -1,5 +1,5 @@
 import { create } from './dom.ts'
-import { LINKED_SHARE, type Lineage, type Relative } from './lineage.ts'
+import { type Lineage, type Relative } from './lineage.ts'
 import { formatShare } from './lineageview.ts'
 import type { Entry } from './search.ts'
 import { formatRange, formatYear, LAST_YEAR } from './timeline.ts'
@@ -7,6 +7,7 @@ import { formatRange, formatYear, LAST_YEAR } from './timeline.ts'
 const SHORT = 5
 /** How many smaller branches a click adds. A large empire can have dozens. */
 const MORE = 10
+const SMALL_SHARE = 0.1
 const COLUMN = 296
 const ROW = 92
 const NODE = { width: 240, height: 78 }
@@ -42,8 +43,9 @@ export interface TreeKind<S extends TreeState> {
   current: string
   /** What a click on a state shows. */
   hint: Record<Side, string>
-  /** What the branches that are not shown yet are called. */
-  rest: string
+  /** The words on the button that opens more branches, and on the one that closes them. */
+  more(count: number): string
+  less: string
 }
 
 interface Node {
@@ -72,7 +74,7 @@ function yearsOf(from?: number, to?: number): string {
 export function describeLink({ share, ownShare, year }: Relative, side: Side): string {
   const when = formatYear(year)
   // A small state's part of a large empire says little, so its box is about its own land.
-  if (share < LINKED_SHARE) {
+  if (share < SMALL_SHARE && ownShare > share) {
     const own = `${formatShare(ownShare)} of its own land`
     return side === 'before' ? `Lost ${own} here after ${when}` : `Got ${own} from here in ${when}`
   }
@@ -92,7 +94,8 @@ export const landTree = (lineageOf: (entry: Entry) => Lineage): TreeKind<Entry &
   none: { before: 'No state recorded just before', after: 'No state recorded just after' },
   current: 'It still holds this land',
   hint: { before: 'Show who held its land before', after: 'Show who held its land after' },
-  rest: 'smaller',
+  more: (count) => `Show more (${count} smaller)`,
+  less: 'Show only the largest',
 })
 
 /** A tree that grows as its branches are clicked: earlier states to the left, later ones to the right. */
@@ -122,7 +125,7 @@ export function createTree(
       const own: Placed = { node, depth, y: 0, parent }
       placed.push(own)
       const ys = (node.children ?? []).map((child) => visit(child, depth + 1, own).y)
-      if (node.hidden.length) {
+      if (node.hidden.length || ys.length > SHORT) {
         ys.push(rows++)
         more.push({ parent: own, y: ys.at(-1)! })
       }
@@ -192,10 +195,12 @@ export function createTree(
       }
       for (const { parent, y: row } of more) {
         connect(parent, row, 0)
-        const button = create('button', 'node more', `${parent.node.hidden.length} ${kind.rest}`)
+        const button = create('button', 'node more', parent.node.hidden.length ? kind.more(parent.node.hidden.length) : kind.less)
         button.type = 'button'
         button.addEventListener('click', () => {
-          parent.node.children!.push(...parent.node.hidden.splice(0, MORE))
+          const { children = [], hidden } = parent.node
+          if (hidden.length) children.push(...hidden.splice(0, MORE))
+          else hidden.push(...children.splice(SHORT))
           redraw(parent.node, side)
         })
         put(button, parent.depth + 1, row)
