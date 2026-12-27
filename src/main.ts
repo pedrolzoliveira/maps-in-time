@@ -3,16 +3,18 @@ import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
 import './style.css'
 import { SATELLITES } from '../data/control.ts'
+import type { SuccessionData } from '../scripts/data/wikidata.ts'
 import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, type OccupiedTopology, satelliteIn, satellitesOf } from './control.ts'
 import { type Disputes, disputeAt } from './disputes.ts'
 import { belongsTo, wholeOf } from './empires.ts'
 import { createLineages, type Lineage } from './lineage.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
-import { createSearch, type Entry } from './search.ts'
+import { closestEntry, createSearch, type Entry, toEntries } from './search.ts'
 import { createSearchBox } from './searchbox.ts'
 import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
-import { createTree } from './tree.ts'
+import { createSuccession, type Successor } from './succession.ts'
+import { createTree, landTree, type TreeKind } from './tree.ts'
 import { changeIndex, changeYears, formatAddress, formatYear, LAST_YEAR, parseAddress, parseYear, START_YEAR, type View } from './timeline.ts'
 
 type Place = [number, number]
@@ -39,9 +41,10 @@ async function start() {
   // The map takes clicks as soon as it is there, which can be before the borders have loaded.
   let ready = false
   const borders = load<TerritoryTopology>('territories.topo.json')
-  const [disputes, outlines] = await Promise.all([
+  const [disputes, outlines, successions] = await Promise.all([
     load<Disputes>('disputes.geo.json'),
     load<OccupiedTopology>('occupied.topo.json').then(decodeOccupied),
+    load<SuccessionData>('succession.json'),
   ])
   const [data, map] = await Promise.all([
     borders,
@@ -53,6 +56,16 @@ async function start() {
   const { at, historyAt, historyOf, locate, geometryOf, merged, boxAround, landsOf, partsOf } = atlas(topology)
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
   const lineageOf = createLineages(territories, geometryOf, boxAround, occupied.features)
+  const entries = toEntries(territories)
+  const succession = createSuccession(territories, entries, successions)
+  const heldLand = landTree(({ name, from }) => lineageOf(name, from)!)
+  const cameFrom: TreeKind<Successor> = {
+    branches: succession.branches,
+    none: { before: 'No predecessor in Wikidata', after: 'No successor in Wikidata' },
+    current: 'It still exists',
+    hint: { before: 'Show what it came from', after: 'Show what came from it' },
+    rest: 'more',
+  }
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
     [...territories, ...SATELLITES, ...[...disputes.features, ...occupied.features].map(({ properties }) => properties)],
@@ -93,7 +106,6 @@ async function start() {
   let followed: Lineage | undefined
   const tree = createTree(
     element('tree'),
-    ({ name, from }) => lineageOf(name, from)!,
     ({ name }, year) => {
       show(year)
       selectState(name, undefined, 'map')
@@ -162,7 +174,8 @@ async function start() {
     if (!periods.length) return clear()
     selected = { state, place, view }
     unfollow()
-    const lineage = view && lineageOf(state, shownYear)
+    const lineage = view && view !== 'succession' ? lineageOf(state, shownYear) : undefined
+    const successor = view === 'succession' ? succession.stateOf(closestEntry(entries, state, shownYear)!) : undefined
     const labels = at(shownYear).labels.features
     const label =
       labels.find(({ properties: { name } }) => name === state) ??
@@ -182,13 +195,15 @@ async function start() {
         map.goTo(boxAround(landsOf(name, shownYear)))
       },
       lineage,
+      wikidata: successor?.ids,
     })
     if (view === 'map' && lineage) {
       followed = lineage
       map.outline(merged(lineage.land))
       map.goTo(boxAround(lineage.land))
     }
-    if (view === 'tree' && lineage) tree.open(lineage.entry)
+    if (view === 'tree' && lineage) tree.open({ ...lineage.entry, entry: lineage.entry }, heldLand)
+    if (successor) tree.open(successor, cameFrom)
     updatePanel()
     saveAddress()
   }

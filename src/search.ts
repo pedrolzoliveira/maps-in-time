@@ -55,6 +55,13 @@ export function toEntries(territories: State[]): Entry[] {
   return entries
 }
 
+/** The state with a name. A name that returns after a long absence is another state, so the closest one in time is meant. */
+export function closestEntry(entries: Entry[], name: string, year: number): Entry | undefined {
+  const distance = ({ from, to }: Entry) => Math.max(from - year, year - to, 0)
+  const named = entries.filter((entry) => entry.name === name)
+  return named.length ? named.reduce((a, b) => (distance(b) < distance(a) ? b : a)) : undefined
+}
+
 /** Builds a search over every name in the data. */
 export function createSearch(territories: State[]): (query: string) => Result[] {
   const term = (text: string) => {

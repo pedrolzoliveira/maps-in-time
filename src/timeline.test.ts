@@ -37,6 +37,7 @@ test('an address keeps the year and the selected place or state', () => {
 test('an address keeps how a state is followed', () => {
   assert.equal(formatAddress({ year: 1300, state: 'Mongol Empire', view: 'tree' }), '1300:Mongol Empire/tree')
   assert.deepEqual(parseAddress('1300:Mongol Empire/tree'), { year: 1300, state: 'Mongol Empire', view: 'tree' })
+  assert.equal(parseAddress('1300:Mongol Empire/succession').view, 'succession')
   const name = 'Abbasid Caliphate/Buyid Dynasty'
   assert.deepEqual(parseAddress(`950:${name}`), { year: 950, state: name })
   assert.deepEqual(parseAddress(`950:${name}/map`), { year: 950, state: name, view: 'map' })

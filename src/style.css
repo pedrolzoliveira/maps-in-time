@@ -265,7 +265,7 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 #map .maplibregl-ctrl-attrib { font: 500 1rem/1.4 'Alegreya Sans', sans-serif; font-size: 0.8125rem; }
 
 /* The ways to see a state: about it, followed on the map, or by who held its land. */
-.views { flex: none; display: flex; gap: 0.25rem; margin-top: 0.75rem; }
+.views { flex: none; display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.75rem; }
 .views button { flex: 1 0 auto; height: 2.5rem; padding: 0 0.4rem; border: 1px solid var(--line); font-size: 1rem; white-space: nowrap; }
 .views [aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: 700; }
 .viewing .preview { display: none; }

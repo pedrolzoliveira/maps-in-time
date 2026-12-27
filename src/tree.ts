@@ -14,16 +14,44 @@ const MARGIN = 24
 /** Room for "Before" and "After" above the first column on each side. */
 const HEADING = 32
 
-type Side = 'before' | 'after'
+export type Side = 'before' | 'after'
 
-const NONE = { before: 'No state recorded just before', after: 'No state recorded just after' }
+/** A state in the tree. Without an entry it is not on the map. */
+export interface TreeState {
+  name: string
+  from?: number
+  to?: number
+  entry?: Entry
+}
+
+/** A state that is linked to the one it branches from. */
+export interface Branch<S extends TreeState> {
+  state: S
+  text: string
+  /** How thick its line is, from 0 to 1. */
+  weight: number
+  /** When the two were linked, if known. */
+  year?: number
+}
+
+/** What a tree shows: where its links come from, and the words for them. */
+export interface TreeKind<S extends TreeState> {
+  branches(state: S, side: Side): Branch<S>[]
+  none: Record<Side, string>
+  /** Shown instead of `none` after a state that is still on the map. */
+  current: string
+  /** What a click on a state shows. */
+  hint: Record<Side, string>
+  /** What the branches that are not shown yet are called. */
+  rest: string
+}
 
 interface Node {
-  entry: Entry
-  /** How it is linked to the state it branches from. Missing for the state in the middle. */
-  link?: Relative
+  state: TreeState
+  /** Missing for the state in the middle. */
+  link?: Branch<TreeState>
   children?: Node[]
-  /** Smaller branches that are not shown yet. */
+  /** Branches that are not shown yet. */
   hidden: Node[]
 }
 
@@ -32,6 +60,12 @@ interface Placed {
   depth: number
   y: number
   parent?: Placed
+}
+
+function yearsOf(from?: number, to?: number): string {
+  if (from !== undefined && to !== undefined) return formatRange(from, to)
+  if (from !== undefined) return `From ${formatYear(from)}`
+  return to !== undefined ? `Until ${formatYear(to)}` : 'Not on this map'
 }
 
 /** What happened to the land between a state and the one it branches from. */
@@ -46,20 +80,35 @@ export function describeLink({ share, ownShare, year }: Relative, side: Side): s
   return side === 'before' ? `Held ${land} until ${when}` : `Took over ${land} in ${when}`
 }
 
-/** Who held a state's land, as a tree that grows as its branches are clicked: earlier states to the left, later ones to the right. */
+/** Who held a state's land before and after it. */
+export const landTree = (lineageOf: (entry: Entry) => Lineage): TreeKind<Entry & TreeState> => ({
+  branches: (entry, side) =>
+    lineageOf(entry).linked[side].map((relative) => ({
+      state: { ...relative.entry, entry: relative.entry },
+      text: describeLink(relative, side),
+      weight: relative.share,
+      year: relative.year,
+    })),
+  none: { before: 'No state recorded just before', after: 'No state recorded just after' },
+  current: 'It still holds this land',
+  hint: { before: 'Show who held its land before', after: 'Show who held its land after' },
+  rest: 'smaller',
+})
+
+/** A tree that grows as its branches are clicked: earlier states to the left, later ones to the right. */
 export function createTree(
   root: HTMLElement,
-  lineageOf: (entry: Entry) => Lineage,
   onMap: (entry: Entry, year: number) => void,
 ) {
   const canvas = create('div', 'canvas')
   root.replaceChildren(canvas)
   let sides: Record<Side, Node> | undefined
+  let kind: TreeKind<TreeState>
   /** Where each state was last drawn. */
   const spots = new Map<Node, { x: number; y: number; button: HTMLElement }>()
 
   function grow(node: Node, side: Side) {
-    const children = lineageOf(node.entry).linked[side].map((link): Node => ({ entry: link.entry, link, hidden: [] }))
+    const children = kind.branches(node.state, side).map((link): Node => ({ state: link.state, link, hidden: [] }))
     node.children = children.slice(0, SHORT)
     node.hidden = children.slice(SHORT)
   }
@@ -129,21 +178,21 @@ export function createTree(
       const top = first.length ? Math.min(...first.map(({ y }) => y)) : placed[0].y
       put(create('h3', 'side', side === 'before' ? 'Before' : 'After'), 1, top)
       if (!first.length) {
-        const holds = side === 'after' && placed[0].node.entry.to === LAST_YEAR
-        put(create('p', 'node none', holds ? 'It still holds this land' : NONE[side]), 1, top)
+        const holds = side === 'after' && placed[0].node.state.to === LAST_YEAR
+        put(create('p', 'node none', holds ? kind.current : kind.none[side]), 1, top)
       }
 
       for (const own of placed) {
         const { node, depth, parent } = own
         const box = draw(node, side)
         spots.set(node, { x: x(depth), y: y(own.y), button: box.querySelector('button')! })
-        if (parent) connect(parent, own.y, node.link!.share)
+        if (parent) connect(parent, own.y, node.link!.weight)
         else if (side === 'after') continue
         put(box, depth, own.y)
       }
       for (const { parent, y: row } of more) {
         connect(parent, row, 0)
-        const button = create('button', 'node more', `${parent.node.hidden.length} smaller`)
+        const button = create('button', 'node more', `${parent.node.hidden.length} ${kind.rest}`)
         button.type = 'button'
         button.addEventListener('click', () => {
           parent.node.children!.push(...parent.node.hidden.splice(0, MORE))
@@ -174,16 +223,17 @@ export function createTree(
   }
 
   function draw(node: Node, side: Side) {
-    const { entry, link } = node
+    const { state, link } = node
+    const { name, from, to, entry } = state
     const box = create('div', link ? 'node' : 'node center')
     const main = create('button', 'branch')
     main.type = 'button'
-    main.append(create('strong', '', entry.name), create('span', '', formatRange(entry.from, entry.to)))
+    main.append(create('strong', '', name), create('span', '', yearsOf(from, to)))
     if (link) {
-      main.append(create('span', 'link', node.children?.length === 0 ? NONE[side] : describeLink(link, side)))
+      main.append(create('span', 'link', node.children?.length === 0 ? kind.none[side] : link.text))
       const open = Boolean(node.children)
       main.setAttribute('aria-expanded', String(open))
-      main.title = open ? 'Close this branch' : side === 'before' ? 'Show who held its land before' : 'Show who held its land after'
+      main.title = open ? 'Close this branch' : kind.hint[side]
       main.addEventListener('click', () => {
         if (node.children) {
           node.children = undefined
@@ -192,17 +242,21 @@ export function createTree(
         redraw(node, side)
       })
     } else main.disabled = true
+    box.append(main)
+    if (!entry) return box
     const map = create('button', 'to-map', 'Map')
     map.type = 'button'
-    map.setAttribute('aria-label', `Follow ${entry.name} on the map`)
+    map.setAttribute('aria-label', `Follow ${name} on the map`)
     map.addEventListener('click', () => onMap(entry, link?.year ?? entry.from))
-    box.append(main, map)
+    box.append(map)
     return box
   }
 
   return {
-    open(entry: Entry) {
-      sides = { before: { entry, hidden: [] }, after: { entry, hidden: [] } }
+    open<S extends TreeState>(state: S, next: TreeKind<S>) {
+      // The tree only hands back states that came from this kind.
+      kind = next as unknown as TreeKind<TreeState>
+      sides = { before: { state, hidden: [] }, after: { state, hidden: [] } }
       grow(sides.before, 'before')
       grow(sides.after, 'after')
       root.hidden = false
