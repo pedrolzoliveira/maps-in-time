@@ -78,6 +78,19 @@ Every change to `main` is published to https://pedrolzoliveira.github.io/maps-in
 
 ---
 
+## Contributing
+
+Everyone is welcome to help, with or without code.
+
+* **Report a mistake or suggest an idea:** [open an issue](https://github.com/pedrolzoliveira/maps-in-time/issues/new).
+  For a wrong border, name or date, include the place, the year and a source.
+* **Change something yourself:** fork the repository, follow the steps above to run it, and open a pull request.
+  Run `npm test` and `npm run build` first.
+
+Search names are in `data/aliases.ts`. How the borders and disputes are made is in [data/README.md](data/README.md).
+
+---
+
 ## Data
 
 Borders come from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), licensed under
