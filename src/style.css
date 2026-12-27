@@ -291,8 +291,6 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 #panel .link { height: auto; padding: 0; color: var(--accent); font-size: inherit; text-decoration: underline; }
 .parts .more { height: 2.25rem; font-size: 1rem; }
 .lineage .more, .parts .more { padding: 0 0.5rem; margin-left: -0.5rem; color: var(--accent); }
-.lineage details { margin-top: 1rem; }
-.lineage summary { min-height: 2.25rem; font-weight: 700; cursor: pointer; }
 
 #tree { grid-area: 1 / 1; z-index: 2; min-width: 0; min-height: 0; overflow: auto; background: #f1eee4; padding-top: 4rem; }
 #tree .canvas { position: relative; margin: auto; }

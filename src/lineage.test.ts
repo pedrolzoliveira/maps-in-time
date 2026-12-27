@@ -5,11 +5,12 @@ import { createLineages, type Occupant } from './lineage.ts'
 import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
 
 const topology = groupEmpires(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')) as TerritoryTopology)
-const { geometryOf, boxAround } = atlas(topology)
+const { geometryOf, boxAround, locate } = atlas(topology)
 const lineageOf = createLineages(
   topology.objects.territories.geometries.map(({ properties }) => properties),
   geometryOf,
   boxAround,
+  (index) => locate(index).place,
 )
 const names = (relatives: Occupant[]) => relatives.map(({ entry }) => entry.name)
 
@@ -53,20 +54,20 @@ test('an empire is followed with all of its parts', () => {
   assert.equal(lineageOf('British Raj', 1900)!.before[0].entry.name, 'British East India Company')
 })
 
-test('the tree has small states that came out of an empire, but not neighbours that took a corner of it', () => {
+test('the tree has every state that came out of an empire, but not slivers from simplified borders', () => {
   const british = lineageOf('British Empire', 1900)!.linked
-  for (const name of ['Canada', 'Republic of India', 'Jamaica']) assert.ok(names(british.after).includes(name), name)
+  for (const name of ['Canada', 'Republic of India', 'Jamaica', 'Malta', 'Grenada']) assert.ok(names(british.after).includes(name), name)
   assert.ok(names(british.before).includes('Kingdom of Fiji'))
-  assert.ok(!names(british.before).includes('Ottoman Empire'))
+  assert.ok(names(british.before).includes('Ottoman Empire'))
+  assert.ok(!names(british.before).includes('Russian Empire'))
 
-  const roman = lineageOf('Roman Empire', 100)!
-  assert.ok(names(roman.after).includes('Sasanian Empire'))
-  assert.ok(!names(roman.linked.after).includes('Sasanian Empire'))
-  assert.deepEqual(names(roman.linked.after).slice(0, 2), ['Western Roman Empire', 'Eastern Roman Empire'])
+  assert.deepEqual(names(lineageOf('Roman Empire', 100)!.linked.after).slice(0, 2), ['Western Roman Empire', 'Eastern Roman Empire'])
 
   const mongol = lineageOf('Mongol Empire', 1250)!.linked
   assert.deepEqual(names(mongol.after).slice(0, 4), ['Yuan Dynasty', 'Golden Horde', 'Ilkhanate', 'Chagatai Khanate'])
   assert.deepEqual(names(lineageOf("People's Republic of China", 2024)!.linked.before), [
     'Republic of China', 'Communist Party of China', 'Tibet', 'East Turkestan Republic',
+    // Macau, until 1999.
+    'Portugal',
   ])
 })

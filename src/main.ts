@@ -52,7 +52,7 @@ async function start() {
   const topology = groupEmpires(data)
   const { at, historyAt, historyOf, locate, geometryOf, merged, boxAround, landsOf, partsOf } = atlas(topology)
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
-  const lineageOf = createLineages(territories, geometryOf, boxAround, occupied.features)
+  const lineageOf = createLineages(territories, geometryOf, boxAround, (index) => locate(index).place, occupied.features)
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
     [...territories, ...SATELLITES, ...[...disputes.features, ...occupied.features].map(({ properties }) => properties)],
