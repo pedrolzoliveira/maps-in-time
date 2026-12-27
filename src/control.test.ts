@@ -12,7 +12,7 @@ const read = (file: string) => JSON.parse(readFileSync(`public/data/${file}`, 'u
 const data: TerritoryTopology = read('territories.topo.json')
 const occupied = groupOccupied(decodeOccupied(read('occupied.topo.json')), data.objects.territories.geometries.map(({ properties }) => properties))
 const topology = groupEmpires(data)
-const { historyAt, geometryOf, boxAround } = atlas(topology)
+const { historyAt, geometryOf, boxAround, locate } = atlas(topology)
 const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
 
 const USA = 'United States of America'
@@ -78,7 +78,7 @@ test('gives back land that the border data gives to the wrong country', () => {
 })
 
 test('the greatest extent of a state leaves out land it only occupied', () => {
-  const lineageOf = createLineages(territories, geometryOf, boxAround, occupied.features)
+  const lineageOf = createLineages(territories, geometryOf, boxAround, (index) => locate(index).place, occupied.features)
   const { greatest, everyone } = lineageOf(USA, 1945)!
   assert.ok(!occupationsBy(occupied, USA, greatest).some(({ name }) => name === 'Greenland'))
   assert.ok(!everyone.some(({ entry }) => entry.name === 'Greenland'))
