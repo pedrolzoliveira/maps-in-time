@@ -67,7 +67,7 @@ function ringSize(ring: Position[]): number {
   return Math.abs(sum) * Math.cos((ring[0][1] * Math.PI) / 180)
 }
 
-function largestPiece(geometry: Polygon | MultiPolygon): Position[][] {
+export function largestPiece(geometry: Polygon | MultiPolygon): Position[][] {
   const pieces = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
   return pieces.reduce((a, b) => (ringSize(b[0]) > ringSize(a[0]) ? b : a))
 }
