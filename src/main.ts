@@ -121,8 +121,9 @@ async function start() {
     element('ticks').append(tick)
   }
 
-  showAddress()
+  // Shown first, because it takes room from the panel, which scrolls its list to the chosen year.
   form.hidden = false
+  showAddress()
   status.hidden = true
 }
 
