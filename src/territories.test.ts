@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { snapshots } from './territories.ts'
+import { atlas } from './territories.ts'
 
-const at = snapshots(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')))
+const { at } = atlas(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')))
 const names = (year: number) => new Set(at(year).borders.features.map((f) => f.properties.name))
 
 test('shows the territories of the chosen year only', () => {

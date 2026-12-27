@@ -3,6 +3,7 @@ import polylabel from 'polylabel'
 import { feature } from 'topojson-client'
 import type { MultiPolygon as TopoMultiPolygon, Polygon as TopoPolygon, Topology } from 'topojson-specification'
 import type { Territory } from '../scripts/data/transform.ts'
+import { contains, type Period, toPeriods } from './history.ts'
 import { PALETTE } from './palette.ts'
 
 type TerritoryShape = (TopoPolygon<Territory> | TopoMultiPolygon<Territory>) & { properties: Territory }
@@ -35,8 +36,40 @@ function labelFor({ geometry, properties: { name } }: Border): Label {
   }
 }
 
-/** Returns a function that gives the borders and names for a year. */
-export function snapshots(topology: TerritoryTopology): (year: number) => Snapshot {
+type Box = [west: number, south: number, east: number, north: number]
+
+/** The box around each shape, without decoding the shapes. */
+function boxes({ arcs, transform }: TerritoryTopology, geometries: TerritoryShape[]): Box[] {
+  const { scale, translate } = transform!
+  const extend = (box: Box, [west, south, east, north]: Box): Box => [
+    Math.min(box[0], west), Math.min(box[1], south), Math.max(box[2], east), Math.max(box[3], north),
+  ]
+  const nothing: Box = [Infinity, Infinity, -Infinity, -Infinity]
+  const arcBoxes = arcs.map((arc) => {
+    // Each point is stored as the difference from the one before it.
+    let [x, y] = [0, 0]
+    let box = nothing
+    for (const [dx, dy] of arc) {
+      x += dx
+      y += dy
+      const [lng, lat] = [x * scale[0] + translate[0], y * scale[1] + translate[1]]
+      box = extend(box, [lng, lat, lng, lat])
+    }
+    return box
+  })
+  return geometries.map(({ arcs }) =>
+    (arcs.flat(2) as number[]).reduce<Box>((box, arc) => extend(box, arcBoxes[arc < 0 ? ~arc : arc]), nothing),
+  )
+}
+
+export interface Atlas {
+  /** The borders and names in a year. */
+  at(year: number): Snapshot
+  /** Everyone who held a place, in order. Empty where no state is ever recorded, such as at sea. */
+  historyAt(place: Position): Period[]
+}
+
+export function atlas(topology: TerritoryTopology): Atlas {
   const { geometries } = topology.objects.territories
   // Decoding all 11,504 shapes up front would be slow, so each is decoded when first shown.
   const decoded = new Map<number, { border: Border; label: Label }>()
@@ -56,7 +89,20 @@ export function snapshots(topology: TerritoryTopology): (year: number) => Snapsh
     return entry
   }
 
-  return (year) => {
+  let shapeBoxes: Box[] | undefined
+
+  const historyAt = (place: Position) => {
+    const [lng, lat] = place
+    shapeBoxes ??= boxes(topology, geometries)
+    const holders = geometries.filter((_, index) => {
+      const [west, south, east, north] = shapeBoxes![index]
+      if (lng < west || lng > east || lat < south || lat > north) return false
+      return contains(decode(index).border.geometry, place)
+    })
+    return toPeriods(holders.map(({ properties }) => properties))
+  }
+
+  const at = (year: number): Snapshot => {
     const shown = geometries.flatMap(({ properties }, index) =>
       properties.from <= year && year <= properties.to ? [decode(index)] : [],
     )
@@ -65,4 +111,6 @@ export function snapshots(topology: TerritoryTopology): (year: number) => Snapsh
       labels: { type: 'FeatureCollection', features: shown.map(({ label }) => label) },
     }
   }
+
+  return { at, historyAt }
 }
