@@ -13,6 +13,7 @@ and say that the data was changed.
   members already cover the same land. Members keep the link in `memberOf`.
 - Borders are simplified to about 2 km.
 - Only the name, years, membership, Wikipedia title and Wikidata id are kept.
+- Each territory gets a color number, chosen so that neighbours differ and an empire's members match.
 
 ## Rebuilding
 
@@ -39,3 +40,5 @@ npm run data:prepare
 - A small patch in Istanbul is labelled "Nazi Germany" from 1936 to 1944. This is probably an error.
 - Land with no recorded state is simply missing, which covers much of the world in early years. People lived
   there, so the map should draw it as land and not leave it as empty sea.
+- Some countries vanish for a few years and come back, often during a civil war or revolution. Mexico is
+  missing from 1913 to 1919, and parts of China from 1864 to 1876 and between 1917 and 1928.

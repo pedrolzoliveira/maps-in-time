@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Maps in Time</title>
+    <meta name="description" content="Watch the borders of the world change from 3400 BCE to today." />
+    <link rel="icon" href="data:," />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main id="map" aria-label="World map"></main>
+    <p id="status" role="status">Loading borders…</p>
+    <form id="timeline" aria-label="Timeline" hidden>
+      <div class="controls">
+        <button type="button" id="play">Play</button>
+        <button type="button" id="previous" aria-label="Previous border change">‹</button>
+        <input id="year" aria-label="Year" autocomplete="off" spellcheck="false" enterkeyhint="go" />
+        <button type="button" id="next" aria-label="Next border change">›</button>
+      </div>
+      <div class="track">
+        <input type="range" id="slider" aria-label="Year" min="0" step="1" />
+        <div id="ticks" aria-hidden="true"></div>
+      </div>
+    </form>
+  </body>
+</html>
