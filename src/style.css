@@ -22,6 +22,52 @@ body {
 
 #map { grid-area: 1 / 1; min-width: 0; min-height: 0; }
 
+#search {
+  grid-area: 1 / 1;
+  place-self: start;
+  position: relative;
+  z-index: 3;
+  width: min(20rem, 100% - 1.5rem);
+  margin: 0.75rem;
+}
+#search input {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  font-size: 1.0625rem;
+}
+#search input::placeholder { color: #5d5f5c; opacity: 1; }
+#search p { margin: 0; }
+#results, #search p:not(:empty) {
+  position: absolute;
+  inset: calc(100% + 0.25rem) 0 auto;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+}
+#search p:not(:empty) { padding: 0.6rem 0.75rem; }
+#results { max-height: min(26rem, 45dvh); overflow-y: auto; padding: 0; list-style: none; }
+#results li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+}
+#results .hint { grid-column: 1 / -1; font-size: 0.875rem; color: #5d5f5c; }
+#results li:hover { background: #ece8da; }
+#results [aria-selected='true'], #results [aria-selected='true']:hover { background: var(--accent); color: var(--paper); }
+#results [aria-selected='true'] span { color: inherit; }
+/* Leaves room for the search box above the zoom buttons. */
+#map .maplibregl-ctrl-top-left { top: 3.75rem; }
+
 #key {
   grid-area: 1 / 1;
   place-self: end start;
@@ -186,7 +232,10 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 #map .maplibregl-ctrl-attrib { font: 500 1rem/1.4 'Alegreya Sans', sans-serif; font-size: 0.8125rem; }
 
 @media (max-width: 700px) {
-  body { grid-template: 1fr auto auto / 1fr; }
+  body { grid-template: auto 1fr auto auto / 1fr; }
+  #map, #key { grid-row: 2; }
+  /* A row of its own, because the credit fills the top of the map. */
+  #search { width: auto; place-self: stretch; margin: 0.5rem; }
   #panel { width: auto; height: 42dvh; border-left: 0; border-top: 1px solid var(--line); }
   #panel .content { padding-top: 0.75rem; }
   #panel h3 { margin: 0.75rem 0 0.25rem; }

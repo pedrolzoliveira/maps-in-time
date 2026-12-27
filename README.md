@@ -17,6 +17,9 @@ For a given year, the map displays:
 * Which entities asserted claims
 * Whether a territory is disputed during that period
 
+The search box finds any country or empire in the data by name, and goes to its place and years.
+Other names it understands, such as "Persia", are listed in `data/aliases.ts`.
+
 All data is time-scoped and source-based.
 
 ---

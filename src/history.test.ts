@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { contains, toPeriods } from './history.ts'
+import type { Territory } from '../scripts/data/transform.ts'
+import { contains, prefer, toPeriods } from './history.ts'
 import { atlas } from './territories.ts'
 
 const { historyAt } = atlas(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')))
@@ -36,3 +37,9 @@ test('gives the history of real places', () => {
 })
 
 test('open sea has no history', () => assert.deepEqual(historyAt([-30, 0]), []))
+
+test('the preferred state gets the shared years, and the other keeps the rest', () => {
+  const row = (name: string, from: number, to: number) => ({ name, from, to }) as Territory
+  const left = prefer('A', [row('A', 1000, 1100), row('B', 900, 1200), row('C', 1050, 1060)])
+  assert.deepEqual(left, [row('A', 1000, 1100), row('B', 900, 999), row('B', 1101, 1200)])
+})
