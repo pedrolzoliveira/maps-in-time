@@ -38,11 +38,11 @@ export interface WorldMap {
   draw(snapshot: Snapshot, year: number): void
   /** Marks a place, or removes the mark. */
   mark(place?: Place): void
-  /** Makes one state stand out, or none. The place is kept in view when the map gets smaller. */
-  highlight(name?: string, place?: Place): void
+  /** Makes states or whole empires stand out, or none. The place is kept in view when the map gets smaller. */
+  highlight(names?: string[], place?: Place): void
   /** Outlines a piece of land, or removes the outline. */
   outline(land?: Polygon | MultiPolygon): void
-  /** Keeps these states in full color and fades the rest. */
+  /** Keeps these states and empires in full color and fades the rest. */
   spotlight(names: string[]): void
   /** Moves the map to show a box. */
   goTo(box: Box): void
@@ -76,6 +76,7 @@ export async function createMap(
         land: { type: 'geojson', data: unwrapLand(feature(land, land.objects.land)) },
         borders: { type: 'geojson', data: EMPTY },
         labels: { type: 'geojson', data: EMPTY },
+        empires: { type: 'geojson', data: EMPTY },
         disputes: { type: 'geojson', data: disputes },
         outline: { type: 'geojson', data: EMPTY },
       },
@@ -95,6 +96,14 @@ export async function createMap(
           type: 'line',
           source: 'borders',
           filter: ['==', ['get', 'name'], ''],
+          layout: { 'line-join': 'round' },
+          paint: { 'line-color': '#2b2f33', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.4, 6, 3] },
+        },
+        {
+          id: 'highlight-empire',
+          type: 'line',
+          source: 'empires',
+          filter: ['==', ['get', 'whole'], ''],
           layout: { 'line-join': 'round' },
           paint: { 'line-color': '#2b2f33', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.4, 6, 3] },
         },
@@ -139,7 +148,8 @@ export async function createMap(
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 })
   const showName = (event: maplibregl.MapMouseEvent) => {
     const under = map.queryRenderedFeatures(event.point, { layers: ['territories', 'disputes'] })
-    const territory = under.find(({ layer }) => layer.id === 'territories')?.properties.name
+    const { name, whole } = under.find(({ layer }) => layer.id === 'territories')?.properties ?? {}
+    const territory = name === whole ? name : `${name} (${whole})`
     const dispute = under.find(({ layer }) => layer.id === 'disputes')?.properties.name
     const text = [territory, dispute && `${dispute}, disputed`].filter(Boolean).join(' · ')
     if (text) popup.setLngLat(event.lngLat).setText(text).addTo(map)
@@ -199,30 +209,40 @@ export async function createMap(
     if (kept && !map.isMoving() && !map.getBounds().contains(kept)) map.easeTo({ center: kept })
   })
 
+  const isOneOf = (names: string[], property: 'name' | 'whole'): maplibregl.ExpressionSpecification =>
+    ['in', ['get', property], ['literal', names]]
+
   /** Fades every state that is not in the list, or none without a list. */
   function fade(names: string[] | undefined, fills: number, labels: number) {
     const others = (opacity: number): maplibregl.ExpressionSpecification | number =>
-      names ? ['case', ['in', ['get', 'name'], ['literal', names]], 1, opacity] : 1
+      names ? ['case', ['any', isOneOf(names, 'name'), isOneOf(names, 'whole')], 1, opacity] : 1
     map.setPaintProperty('territories', 'fill-opacity', others(fills))
     map.setPaintProperty('names', 'text-opacity', others(labels))
   }
 
   return {
-    draw({ borders, labels }, year) {
+    draw({ borders, labels, empires }, year) {
       popup.remove()
       map.setFilter('disputes', ['all', ['<=', ['get', 'from'], year], ['>=', ['get', 'to'], year]])
       source('borders').setData(borders)
       source('labels').setData(labels)
+      source('empires').setData(empires)
     },
     mark(place) {
       kept = place
       if (place) marker.setLngLat(place).addTo(map)
       else marker.remove()
     },
-    highlight(name, place) {
+    highlight(names, place) {
       kept = place
-      fade(name ? [name] : undefined, 0.3, 0.55)
-      map.setFilter('highlight', ['==', ['get', 'name'], name ?? ''])
+      fade(names, 0.3, 0.55)
+      // An empire gets one line around all of it, so its parts must not get their own.
+      map.setFilter('highlight', [
+        'all',
+        isOneOf(names ?? [], 'name'),
+        ['!', ['all', ['get', 'inEmpire'], isOneOf(names ?? [], 'whole')]],
+      ])
+      map.setFilter('highlight-empire', isOneOf(names ?? [], 'whole'))
     },
     outline(land) {
       source('outline').setData(land ? { type: 'Feature', properties: {}, geometry: land } : EMPTY)

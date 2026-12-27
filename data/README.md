@@ -22,6 +22,21 @@ its entry there and its outline in `scripts/data/disputes.ts`, then run `npm run
 land that changed hands between two years of the border data, except Gaza, which comes from
 [Natural Earth](https://www.naturalearthdata.com/). They are approximate.
 
+## Empires
+
+The data splits an empire into several states, such as "British Raj" and "British Africa". `empires.ts` says which
+ones count as one empire, and `src/empires.ts` applies it when the site loads, so the border file doesn't change.
+
+- Most empires come from the data's own `memberOf` groups. Groups of rival states, such as the Taifas of Iberia,
+  are left out.
+- Colonies and dominions that the data doesn't link are added by hand with their years, such as Australia until 1931
+  and the Belgian Congo from 1908.
+- Leftover names such as "British Colonial Empire" are replaced by the empire's name.
+- Each French regime is an empire of its own, because the data gives each one its own name.
+- From 1895 to 1897 the data swaps the names of Iran and the Dutch East Indies. This is corrected here too.
+
+Land that was only occupied in a war is still counted when the data draws it as the empire's own.
+
 ## What came before and after a state
 
 `src/lineage.ts` links states by land, not by historical succession. It takes the land a state held at its

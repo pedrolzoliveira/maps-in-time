@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createLineages, type Relative } from './lineage.ts'
-import { atlas, type TerritoryTopology } from './territories.ts'
+import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
 
-const topology: TerritoryTopology = JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8'))
-const { geometryOf, boxOf } = atlas(topology)
+const topology = groupEmpires(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')) as TerritoryTopology)
+const { geometryOf, boxAround } = atlas(topology)
 const lineageOf = createLineages(
   topology.objects.territories.geometries.map(({ properties }) => properties),
   geometryOf,
-  boxOf,
+  boxAround,
 )
 const names = (relatives: Relative[]) => relatives.map(({ entry }) => entry.name)
 
@@ -42,4 +42,13 @@ test('shares are parts of the land', () => {
 test('a name that returns after a long absence is a separate state', () => {
   assert.notEqual(lineageOf('Kingdom of Serbia', 1300)?.entry.from, lineageOf('Kingdom of Serbia', 1900)?.entry.from)
   assert.equal(lineageOf('Atlantis', 1800), undefined)
+})
+
+test('an empire is followed with all of its parts', () => {
+  const { land, greatest, holders } = lineageOf('British Empire', 1900)!
+  assert.ok(land.length > 5)
+  assert.ok(greatest >= 1915 && greatest <= 1922, String(greatest))
+  assert.equal(holders(greatest)[0].name, 'British Empire')
+  assert.equal(lineageOf('Republic of India', 2000)!.before[0].entry.name, 'British Empire')
+  assert.equal(lineageOf('British Raj', 1900)!.before[0].entry.name, 'British East India Company')
 })

@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Territory } from '../scripts/data/transform.ts'
 import { contains, prefer, toPeriods } from './history.ts'
-import { atlas } from './territories.ts'
+import { atlas, groupEmpires } from './territories.ts'
 
-const { historyAt, historyOf } = atlas(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8')))
+const { historyAt, historyOf } = atlas(groupEmpires(JSON.parse(readFileSync('public/data/territories.topo.json', 'utf8'))))
 const summary = (point: [number, number]) => historyAt(point).map(({ name, from, to }) => [from, to, name])
 
 test('joins rows with the same name and keeps the gaps', () => {
