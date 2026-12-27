@@ -131,7 +131,7 @@ the service limits how much one computer can ask.
 
 - Wars are items of any kind of war in Wikidata, and armed conflicts, rebellions and invasions, that have an
   article in the English Wikipedia and a known year. `wars.ts` lists the kinds,
-  and two revolutions that were wars.
+  and a few wars that Wikidata calls something else.
 - Events are battles, sieges, campaigns, treaties and the like that Wikidata calls part of a war, or of one of its
   campaigns. An event whose years don't fit the war is left out.
 - A war without an end date ends with its last event, or is still going on if that was recent.
