@@ -2,7 +2,9 @@ import type { Dispute } from '../data/disputes.ts'
 import { create, externalLink } from './dom.ts'
 import type { Period } from './history.ts'
 import { createPreview } from './preview.ts'
-import { formatRange, formatYear } from './timeline.ts'
+import type { Lineage } from './lineage.ts'
+import { createLineageView } from './lineageview.ts'
+import { formatRange, formatYear, type View } from './timeline.ts'
 
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
 
@@ -22,7 +24,14 @@ export interface StateView {
   name: string
   /** Switches to the story of a place in the state. Missing if the state came from a link. */
   onPlace?: () => void
+  view?: View
+  /** Changes how the state is shown. */
+  onView: (view?: View) => void
+  /** Present when the state is followed on the map. */
+  lineage?: Lineage
 }
+
+const TABS: [label: string, view?: View][] = [['About'], ['On the map', 'map'], ['Family tree', 'tree']]
 
 /**
  * The story of one place: who holds it in the chosen year, and everyone who held it before and after.
@@ -47,7 +56,24 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     create('span', 'mouse', 'You can also right-click any spot on the map.'),
     create('span', 'touch', 'You can also press and hold any spot on the map.'),
   )
-  content.append(summary, preview.root, placeButton, tip, heading, list)
+  const tabs = create('div', 'views')
+  tabs.setAttribute('role', 'group')
+  tabs.setAttribute('aria-label', 'Ways to see this state')
+  const tabButtons = TABS.map(([label, view]) => {
+    const button = create('button', '', label)
+    button.type = 'button'
+    button.addEventListener('click', () => state?.onView(view))
+    return button
+  })
+  tabs.append(...tabButtons)
+  const lineageView = createLineageView(onYear)
+  const treeNote = create('div', 'tree-note')
+  treeNote.append(
+    create('p', '', 'States that held this land earlier are on the left, and later ones are on the right. A thicker line means more land.'),
+    create('p', '', 'Click a state to grow its branch. Click Map to follow it on the map.'),
+    create('p', 'tip', 'States are linked by shared land, so conquerors and neighbours appear too.'),
+  )
+  content.append(summary, tabs, lineageView.root, treeNote, preview.root, placeButton, tip, heading, list)
   root.replaceChildren(close, content)
 
   let state: StateView | undefined
@@ -89,7 +115,16 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
       periods = next
       state = view
       heading.textContent = state ? 'Years on the map' : 'Who held this place'
-      placeButton.hidden = tip.hidden = !state?.onPlace
+      tabs.hidden = !state
+      TABS.forEach(([, view], i) => tabButtons[i].setAttribute('aria-pressed', String(view === state?.view)))
+      const about = !state?.view
+      lineageView.root.hidden = state?.view !== 'map'
+      treeNote.hidden = state?.view !== 'tree'
+      content.classList.toggle('viewing', !about)
+      heading.hidden = list.hidden = !about
+      placeButton.hidden = tip.hidden = !about || !state?.onPlace
+      if (state?.lineage) lineageView.open(state.lineage)
+      content.scrollTop = 0
       current = undefined
       list.replaceChildren(
         ...periods.map((period) => {
@@ -109,6 +144,7 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     update(year: number, dispute?: Dispute) {
       const index = periods.findIndex(({ from, to }) => from <= year && year <= to)
       const period: Period | undefined = periods[index]
+      if (state?.view === 'map') lineageView.update(year)
       if (period) summarize(period, year, dispute)
       else if (state) summarizeAbsent(state.name, year)
       if (period === current) return

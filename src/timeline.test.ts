@@ -33,3 +33,11 @@ test('an address keeps the year and the selected place or state', () => {
   assert.deepEqual(parseAddress('1800:'), { year: 1800, state: undefined })
   for (const bad of ['1800@', '1800@1', '1800@500,2', '1800@a,b', '1800@1,2,3']) assert.equal(parseAddress(bad).place, undefined)
 })
+
+test('an address keeps how a state is followed', () => {
+  assert.equal(formatAddress({ year: 1300, state: 'Mongol Empire', view: 'tree' }), '1300:Mongol Empire/tree')
+  assert.deepEqual(parseAddress('1300:Mongol Empire/tree'), { year: 1300, state: 'Mongol Empire', view: 'tree' })
+  const name = 'Abbasid Caliphate/Buyid Dynasty'
+  assert.deepEqual(parseAddress(`950:${name}`), { year: 950, state: name })
+  assert.deepEqual(parseAddress(`950:${name}/map`), { year: 950, state: name, view: 'map' })
+})

@@ -2,6 +2,7 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { feature } from 'topojson-client'
+import type { MultiPolygon, Polygon } from 'geojson'
 import type { Topology } from 'topojson-specification'
 import landUrl from 'world-atlas/land-50m.json?url'
 import { unwrapLand } from './land.ts'
@@ -39,6 +40,10 @@ export interface WorldMap {
   mark(place?: Place): void
   /** Makes one state stand out, or none. The place is kept in view when the map gets smaller. */
   highlight(name?: string, place?: Place): void
+  /** Outlines a piece of land, or removes the outline. */
+  outline(land?: Polygon | MultiPolygon): void
+  /** Keeps these states in full color and fades the rest. */
+  spotlight(names: string[]): void
   /** Moves the map to show a box. */
   goTo(box: Box): void
 }
@@ -72,6 +77,7 @@ export async function createMap(
         borders: { type: 'geojson', data: EMPTY },
         labels: { type: 'geojson', data: EMPTY },
         disputes: { type: 'geojson', data: disputes },
+        outline: { type: 'geojson', data: EMPTY },
       },
       layers: [
         { id: 'sea', type: 'background', paint: { 'background-color': '#dbe4e6' } },
@@ -91,6 +97,17 @@ export async function createMap(
           filter: ['==', ['get', 'name'], ''],
           layout: { 'line-join': 'round' },
           paint: { 'line-color': '#2b2f33', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.4, 6, 3] },
+        },
+        {
+          id: 'outline',
+          type: 'line',
+          source: 'outline',
+          layout: { 'line-join': 'round' },
+          paint: {
+            'line-color': '#8a3f2b',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1.6, 6, 3],
+            'line-dasharray': [2.5, 1.5],
+          },
         },
         {
           id: 'names',
@@ -182,6 +199,14 @@ export async function createMap(
     if (kept && !map.isMoving() && !map.getBounds().contains(kept)) map.easeTo({ center: kept })
   })
 
+  /** Fades every state that is not in the list, or none without a list. */
+  function fade(names: string[] | undefined, fills: number, labels: number) {
+    const others = (opacity: number): maplibregl.ExpressionSpecification | number =>
+      names ? ['case', ['in', ['get', 'name'], ['literal', names]], 1, opacity] : 1
+    map.setPaintProperty('territories', 'fill-opacity', others(fills))
+    map.setPaintProperty('names', 'text-opacity', others(labels))
+  }
+
   return {
     draw({ borders, labels }, year) {
       popup.remove()
@@ -196,11 +221,14 @@ export async function createMap(
     },
     highlight(name, place) {
       kept = place
-      const fade = (others: number): maplibregl.ExpressionSpecification | number =>
-        name ? ['case', ['==', ['get', 'name'], name], 1, others] : 1
-      map.setPaintProperty('territories', 'fill-opacity', fade(0.3))
-      map.setPaintProperty('names', 'text-opacity', fade(0.55))
+      fade(name ? [name] : undefined, 0.3, 0.55)
       map.setFilter('highlight', ['==', ['get', 'name'], name ?? ''])
+    },
+    outline(land) {
+      source('outline').setData(land ? { type: 'Feature', properties: {}, geometry: land } : EMPTY)
+    },
+    spotlight(names) {
+      fade(names, 0.15, 0.35)
     },
     goTo(box) {
       // The panel may have just opened, so the map has to learn its new size first.
