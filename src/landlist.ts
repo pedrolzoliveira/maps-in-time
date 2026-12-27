@@ -69,6 +69,7 @@ export function createLandList(
   }
 
   toggle.addEventListener('click', () => {
+    if (!root.hidden) return setOpen(false)
     setOpen(true)
     content.scrollTop = 0
     close.focus()

@@ -68,17 +68,32 @@ body {
 /* Leaves room for the search box above the zoom buttons. */
 #map .maplibregl-ctrl-top-left { top: 3.75rem; }
 
-/* The key to the stripes, which also opens the list of the striped lands. */
-#keys {
+/* The list of lands with the key below it, over the bottom left of the map and below the zoom buttons. */
+#corner {
   grid-area: 1 / 1;
   place-self: end start;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: min(20rem, 100% - 1.5rem);
+  min-height: 0;
+  max-height: calc(100% - 10rem);
+  margin: 0.75rem;
+  /* The map stays clickable next to the key. */
+  pointer-events: none;
+}
+#corner > * { pointer-events: auto; }
+
+/* The key to the stripes, which also opens and closes the list of the striped lands. */
+#keys {
+  flex: none;
+  align-self: start;
   display: flex;
   align-items: center;
   gap: 0.75rem;
   height: auto;
   min-height: 2.25rem;
-  margin: 0.75rem;
   padding: 0.3rem 0.6rem;
   background: var(--paper);
   font-size: 0.9375rem;
@@ -86,6 +101,7 @@ body {
 }
 #keys:hover { background: #ece8da; }
 #keys svg { width: 1rem; height: 1rem; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#keys[aria-expanded='true'] svg { transform: rotate(180deg); }
 .key { display: block; padding: 0.15rem 0; }
 .key::before {
   content: '';
@@ -99,18 +115,11 @@ body {
 #claimed-key::before { border: 1px dashed #5d5f5c; background: radial-gradient(circle, #2b2f3399 0.7px, transparent 1px) 0 0 / 4px 4px, #f1eee4; }
 #occupied-key::before { background: repeating-linear-gradient(45deg, #fbfaf5cc 0 2px, transparent 2px 4px), #7d9cb5; }
 
-/* Lies over the bottom left of the map, below the zoom buttons. */
 #lands {
-  grid-area: 1 / 1;
-  place-self: end start;
   position: relative;
-  z-index: 1;
   display: flex;
   flex-direction: column;
-  width: min(20rem, 100% - 1.5rem);
   min-height: 0;
-  max-height: calc(100% - 10rem);
-  margin: 0.75rem;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--paper);
@@ -125,8 +134,6 @@ body {
 #lands li button { display: grid; width: 100%; height: auto; min-height: 2.75rem; padding: 0.35rem 0.5rem; font-size: 1rem; text-align: left; }
 #lands li span { font-size: 0.9375rem; color: #5d5f5c; }
 #lands .more { height: 2.5rem; margin-left: -0.5rem; padding: 0 0.5rem; color: var(--accent); font-size: 1rem; }
-/* The list says the same as the keys, and lies over them. */
-#lands:not([hidden]) + #keys { display: none; }
 
 #contribute {
   grid-area: 1 / 1;
@@ -358,7 +365,7 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 
 @media (max-width: 700px) {
   body { grid-template: auto 1fr auto auto / 1fr; }
-  #map, #keys, #contribute, #tree { grid-row: 2; }
+  #map, #contribute, #tree { grid-row: 2; }
   #tree { padding-top: 0; }
   #panel:has(.tree-note:not([hidden])) { height: 26dvh; }
   /* A row of its own, because the credit fills the top of the map. */
@@ -366,8 +373,12 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
   #panel { width: auto; height: 42dvh; border-left: 0; border-top: 1px solid var(--line); }
   #panel .content { padding-top: 0.75rem; }
   /* The list takes the spot of the panel, which comes back when the list closes. */
-  #lands { grid-area: 3 / 1; place-self: stretch; width: auto; height: 42dvh; max-height: none; margin: 0; border-width: 1px 0 0; border-radius: 0; }
-  #lands:not([hidden]) ~ #panel { display: none; }
+  #corner { display: contents; }
+  #keys { grid-area: 2 / 1; place-self: end start; z-index: 1; margin: 0.75rem; }
+  /* The longer lines have no room next to the GitHub link, so the key goes above it. */
+  #keys:has(#claimed-key:not([hidden]), #no-key:not([hidden])) { margin-bottom: 3rem; }
+  #lands { grid-area: 3 / 1; height: 42dvh; border-width: 1px 0 0; border-radius: 0; }
+  #corner:has(#lands:not([hidden])) ~ #panel { display: none; }
   #panel h3 { margin: 0.75rem 0 0.25rem; }
   .preview img { float: left; width: 6rem; max-height: 6rem; margin: 0.25rem 0.75rem 0.25rem 0; }
   .preview .text { -webkit-line-clamp: 4; }
