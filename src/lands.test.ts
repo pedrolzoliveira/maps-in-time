@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { claimsAt, decodeClaims } from './claims.ts'
 import { decodeOccupied, groupOccupied, occupationAt, type OccupiedTopology } from './control.ts'
 import { type Disputes, disputeAt } from './disputes.ts'
-import { boxOf, disputedLands, occupiedLands, placeIn } from './lands.ts'
+import { boxOf, claimedLands, disputedLands, occupiedLands, placeIn } from './lands.ts'
 import type { TerritoryTopology } from './territories.ts'
 
 const read = <T>(file: string): T => JSON.parse(readFileSync(`public/data/${file}`, 'utf8'))
 const disputes = read<Disputes>('disputes.geo.json')
 const territories = read<TerritoryTopology>('territories.topo.json').objects.territories.geometries.map(({ properties }) => properties)
 const occupied = groupOccupied(decodeOccupied(read<OccupiedTopology>('occupied.topo.json')), territories)
+const claims = decodeClaims(read('claims.topo.json'))
 const YEARS = Array.from({ length: 2024 - 1899 + 1 }, (_, i) => 1899 + i)
 
 test('lists each occupied land once, with everyone who occupied it', () => {
@@ -39,4 +41,20 @@ test('the box holds every shape of a land', () => {
   const [west, south, east, north] = boxOf(occupiedLands(occupied, 1942).find(({ name }) => name === 'Yugoslavia')!)
   assert.ok(west < 15 && south < 42 && east > 21 && north > 45)
   assert.ok(west > 10 && east < 26)
+})
+
+test('lists each claimed land once, with everyone who claimed it', () => {
+  assert.deepEqual(claimedLands(claims, 1830).map(({ name, detail }) => [name, detail]), [
+    ['California and the Southwest', 'Claimed by Mexico'],
+    ['Louisiana', 'Claimed by the United States'],
+    ['Oregon Country', 'Claimed by Britain and the United States'],
+    ['Patagonia and the Pampas', 'Claimed by Argentina'],
+  ])
+  assert.deepEqual(claimedLands(claims, 1900), [])
+})
+
+test('picking a claimed land leads to a place with its claims, whatever the year', () => {
+  for (let year = 1763; year <= 1890; year++)
+    for (const land of claimedLands(claims, year))
+      assert.ok(claimsAt(claims, placeIn(land), year).some(({ name }) => name === land.name), `${land.name} in ${year}`)
 })

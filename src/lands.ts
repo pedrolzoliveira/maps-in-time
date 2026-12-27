@@ -1,5 +1,6 @@
 import type { Feature, MultiPolygon, Polygon } from 'geojson'
 import polylabel from 'polylabel'
+import { type Claims, listNames } from './claims.ts'
 import { type HeldLand, type Occupied, statusOf } from './control.ts'
 import type { Disputes } from './disputes.ts'
 import { areaOf, ringsOf } from './geometry.ts'
@@ -38,21 +39,32 @@ function statusOfAll(shapes: Feature<Polygon | MultiPolygon, HeldLand>[]): strin
   return capitalized(conjunction.format([first, ...others]))
 }
 
-/** The occupied lands in a year, largest first. */
-export function occupiedLands({ features }: Occupied, year: number): ListedLand[] {
-  const byName = new Map<string, Feature<Polygon | MultiPolygon, HeldLand>[]>()
-  for (const shape of features.filter(isIn(year))) {
+function groupByName<T extends { name: string }>(shapes: Feature<MultiPolygon, T>[]) {
+  const byName = new Map<string, Feature<MultiPolygon, T>[]>()
+  for (const shape of shapes) {
     const { name } = shape.properties
     byName.set(name, [...(byName.get(name) ?? []), shape])
   }
-  return [...byName]
-    .map(([name, found]) => {
-      const shapes = found.sort((a, b) => sizeOf(b) - sizeOf(a))
-      return { name, detail: statusOfAll(shapes), shapes, size: shapes.reduce((sum, shape) => sum + sizeOf(shape), 0) }
-    })
+  return [...byName].map(([name, found]) => ({ name, shapes: found.sort((a, b) => sizeOf(b) - sizeOf(a)) }))
+}
+
+/** The occupied lands in a year, largest first. */
+export function occupiedLands({ features }: Occupied, year: number): ListedLand[] {
+  return groupByName(features.filter(isIn(year)))
+    .map(({ name, shapes }) => ({ name, detail: statusOfAll(shapes), shapes, size: shapes.reduce((sum, shape) => sum + sizeOf(shape), 0) }))
     .sort((a, b) => b.size - a.size)
     .map(({ size, ...land }) => land)
 }
+
+/** The lands that states claimed but did not hold in a year, by name. */
+export const claimedLands = ({ features }: Claims, year: number): ListedLand[] =>
+  groupByName(features.filter(isIn(year)))
+    .map(({ name, shapes }) => ({
+      name,
+      detail: `Claimed by ${listNames(shapes.map(({ properties }) => properties.claimedBy).sort())}`,
+      shapes,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 
 /** The disputed territories in a year, by name. */
 export const disputedLands = ({ features }: Disputes, year: number): ListedLand[] =>

@@ -32,9 +32,26 @@ run the command again. It warns if the occupier holds none of that land.
 Known gaps: land that Hungary and Bulgaria got in 1938 to 1940 by treaty or award is not marked, nor are
 Russian-held parts of Ukraine other than Crimea, which the data does not draw.
 
+## Claimed land
+
+`claims.ts` lists land that a state claimed but did not hold, by hand. It covers Spain in the Americas from the 1760s, and
+the states that claimed the same land after it. Each claim needs what it rested on and at least one source, such as a
+treaty. To add one:
+
+1. Write its entry in `claims.ts`. If the land is already there, add a claim to it.
+2. Draw a rough outline on https://geojson.io and put its coordinates in `claimed-areas.ts`. It can run into the sea or
+   over a border, because it is cut to the countries in `land`.
+3. Run `npm run data:prepare`, which writes `public/data/claims.topo.json`.
+
+The command leaves out what the claimant holds in the border data, so a claim shrinks as the state takes the land. Most of
+these limits were never surveyed, so the outlines are approximate, and the notes say where a later line stands in.
+
+Known gaps: the claims of France before 1763 and of Russia in North America are not listed, nor is any claim outside the
+Americas.
+
 ## Disputed territories
 
-`disputes.ts` holds the seven disputes, with who holds and claims each one and the sources. To add one, write
+`disputes.ts` holds the seven disputes, with who holds and claims each one, what each side bases its claim on, and the sources. To add one, write
 its entry there and its outline in `scripts/data/disputes.ts`, then run `npm run data:prepare`. The outlines are
 land that changed hands between two years of the border data, except Gaza, which comes from
 [Natural Earth](https://www.naturalearthdata.com/). They are approximate.

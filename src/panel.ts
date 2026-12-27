@@ -1,7 +1,9 @@
 import type { Satellite, Source } from '../data/control.ts'
-import type { Dispute } from '../data/disputes.ts'
+import type { Basis, Dispute } from '../data/disputes.ts'
 import { EMPIRES } from '../data/empires.ts'
+import type { ClaimShape } from '../scripts/data/claims.ts'
 import type { OccupationShape } from '../scripts/data/control.ts'
+import { listNames } from './claims.ts'
 import { statusOf, withArticle } from './control.ts'
 import { create, externalLink } from './dom.ts'
 import type { Period } from './history.ts'
@@ -23,15 +25,42 @@ function noteBox(title: string, facts: [term: string, text: string][], note: str
     box.append(list)
   }
   if (note) box.append(create('p', '', note))
-  const links = create('p', '', 'Sources: ')
+  box.append(linksTo('Sources', sources))
+  return box
+}
+
+function linksTo(label: string, sources: Source[]) {
+  const links = create('p', '', `${label}: `)
   sources.forEach(({ title, url }, i) => links.append(i ? ', ' : '', externalLink(title, url)))
-  box.append(links)
+  return links
+}
+
+/** What one claimant bases its claim on, with links to what supports it. */
+function claimText({ by, basis, sources }: Basis) {
+  const text = create('div', 'claim')
+  text.append(create('h4', '', `Claim by ${withArticle(by)}`), create('p', '', basis), linksTo('What supports it', sources))
+  return text
+}
+const basisOf = ({ claimedBy, basis, sources }: ClaimShape): Basis => ({ by: claimedBy, basis, sources })
+
+/** A land that states claimed without holding it, and who was there. */
+function claimBox(name: string, claims: ClaimShape[]) {
+  const [{ onTheGround, groundSources }] = claims
+  const box = create('div', 'note')
+  box.append(create('strong', '', `${name}: claimed by ${listNames(claims.map(({ claimedBy }) => claimedBy))}`))
+  const list = create('dl', '')
+  list.append(create('dt', '', 'Held by'), create('dd', '', onTheGround))
+  box.append(list, linksTo('Sources', groundSources), ...claims.map((claim) => claimText(basisOf(claim))))
   return box
 }
 
 /** What else is known about the selected place or state in the chosen year. */
 export interface Status {
   dispute?: Dispute
+  /** Claims to the selected place by states that did not hold it. */
+  claims: ClaimShape[]
+  /** Land that the selected state claimed but did not hold. */
+  claimed: ClaimShape[]
   /** The occupation of the selected place. */
   occupation?: OccupationShape
   /** Every land the selected state occupied. */
@@ -44,12 +73,15 @@ export interface Status {
 
 const names = (list: string[]) => [...new Set(list)].join(', ')
 
-function describe({ dispute, occupation, occupations, satellites, satellite }: Status): HTMLElement[] {
+function describe({ dispute, claims, claimed, occupation, occupations, satellites, satellite }: Status): HTMLElement[] {
   const boxes: HTMLElement[] = []
   if (dispute) {
     const { name, heldBy, claimedBy, note, sources } = dispute
-    boxes.push(noteBox(`${name} is disputed`, [['Held by', heldBy], ['Claimed by', claimedBy]], note, sources))
+    const box = noteBox(`${name} is disputed`, [['Held by', heldBy], ['Claimed by', claimedBy]], note, sources)
+    box.append(...dispute.claims.map(claimText))
+    boxes.push(box)
   }
+  for (const land of new Set(claims.map(({ name }) => name))) boxes.push(claimBox(land, claims.filter(({ name }) => name === land)))
   if (occupation) {
     const { name, owner, note, sources } = occupation
     boxes.push(noteBox(`${name}: ${statusOf(occupation)}`, [['Land of', owner]], note, sources))
@@ -57,6 +89,18 @@ function describe({ dispute, occupation, occupations, satellites, satellite }: S
   if (satellite) {
     const { patronName, from, to, note, sources } = satellite
     boxes.push(noteBox(`Depended on ${withArticle(patronName)}, ${formatRange(from, to)}`, [], note, sources))
+  }
+  if (claimed.length) {
+    const box = create('div', 'note')
+    box.append(create('strong', '', 'Claimed, but not held'), create('p', '', 'Dotted on the map. Open one to see what the claim rests on.'))
+    for (const land of new Set(claimed.map(({ name }) => name))) {
+      const details = create('details', '')
+      details.append(create('summary', '', land))
+      for (const { name, basis, sources } of claimed)
+        if (name === land) details.append(create('p', '', basis), linksTo('What supports it', sources))
+      box.append(details)
+    }
+    boxes.push(box)
   }
   const others = occupations.filter(({ name }) => name !== occupation?.name)
   if (others.length || satellites.length) {
@@ -211,10 +255,14 @@ export function createPanel(root: HTMLElement, onYear: (year: number) => void, o
     const territory = period.territories.find(({ from, to }) => from <= year && year <= to)
     preview.show(period.name && wikiOf(period, period.name, year))
     if (!territory) {
+      const title = dispute?.name ?? status.claims[0]?.name
+      const range = formatRange(period.from, period.to)
       summary.replaceChildren(
-        create('h2', '', dispute?.name ?? 'No state on record'),
-        create('p', 'dates', formatRange(period.from, period.to)),
-        ...(dispute ? extra : [create('p', '', "The data has no state here for these years. That doesn't mean nobody lived or ruled here.")]),
+        create('h2', '', title ?? 'No state on record'),
+        create('p', 'dates', title ? `No state on record, ${range}` : range),
+        ...(title
+          ? extra
+          : [create('p', '', "The data has no state here for these years. That doesn't mean the land was empty. Many peoples lived and governed themselves outside the states that this map shows.")]),
       )
       return
     }

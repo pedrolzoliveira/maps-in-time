@@ -23,7 +23,7 @@ export function createLandList(
   let year = 0
 
   function render() {
-    heading.textContent = `Occupied and disputed in ${formatYear(year)}`
+    heading.textContent = `Occupied, claimed or disputed in ${formatYear(year)}`
     content.replaceChildren(...sectionsIn(year).map(renderSection), create('p', 'tip', coverage))
   }
 
