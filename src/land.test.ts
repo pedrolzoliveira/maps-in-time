@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { unwrapPolygon } from './land.ts'
+import { isOnLand, unwrapPolygon } from './land.ts'
 
 test('a ring across the 180° line stays in one piece', () => {
   const ring = [[170, 60], [179, 65], [-179, 66], [-170, 60], [170, 60]]
@@ -26,4 +26,12 @@ test('land around the pole reaches the edge of the map', () => {
   assert.deepEqual(unwrapPolygon([ring, pole]), [
     [[-170, -72], [0, -70], [170, -70], [180, -70], [180, -90], [-180, -90], [-180, -72], [-170, -72]],
   ])
+})
+
+test('tells land from sea, also past the 180° line', () => {
+  const coordinates = unwrapPolygon([[[170, 60], [170, 70], [-170, 70], [-170, 60], [170, 60]]])
+  const land = { type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates } }] }
+  assert.ok(isOnLand(land, [-175, 65]))
+  assert.ok(isOnLand(land, [175, 65]))
+  assert.ok(!isOnLand(land, [0, 65]))
 })

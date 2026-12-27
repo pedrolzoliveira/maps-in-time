@@ -68,6 +68,19 @@ Disputed territories are represented by:
 The project does not attempt to resolve disputes.
 It represents the data as provided.
 
+Clicking one shows what each side bases its claim on, with links to what supports it.
+
+---
+
+## Claimed land
+
+Land that a state claimed but did not hold is dotted, such as Patagonia, which Spain claimed in 1800. Clicking it shows
+who claimed it, what each claim rested on, links to what supports it, and who held the land meanwhile. Selecting a state
+lists its claims in that year. A link shows that a claim was made, not that it was right.
+
+The claims are written by hand in `data/claims.ts` and cover only the Americas so far. [data/README.md](data/README.md)
+explains how to add one.
+
 ---
 
 ## Occupied land and satellite states
@@ -106,7 +119,7 @@ Everyone is welcome to help, with or without code.
 * **Change something yourself:** fork the repository, follow the steps above to run it, and open a pull request.
   Run `npm test` and `npm run build` first.
 
-Search names are in `data/aliases.ts`. How the borders and disputes are made is in [data/README.md](data/README.md).
+Search names are in `data/aliases.ts`. How the borders, disputes and claims are made is in [data/README.md](data/README.md).
 
 ---
 

@@ -5,9 +5,11 @@ import './style.css'
 import { SATELLITES } from '../data/control.ts'
 import type { SuccessionData } from '../scripts/data/wikidata.ts'
 import { decodeOccupied, groupOccupied, occupationAt, occupationsBy, type OccupiedTopology, satelliteIn, satellitesOf } from './control.ts'
+import { claimsAt, claimsBy, type ClaimTopology, decodeClaims } from './claims.ts'
 import { type Disputes, disputeAt } from './disputes.ts'
 import { belongsTo, wholeOf } from './empires.ts'
 import { areaOf } from './geometry.ts'
+import { NO_STATE } from './history.ts'
 import { createLineages, type Lineage } from './lineage.ts'
 import { createMap } from './map.ts'
 import { createPanel } from './panel.ts'
@@ -42,14 +44,15 @@ async function start() {
   // The map takes clicks as soon as it is there, which can be before the borders have loaded.
   let ready = false
   const borders = load<TerritoryTopology>('territories.topo.json')
-  const [disputes, outlines, successions] = await Promise.all([
+  const [disputes, claims, outlines, successions] = await Promise.all([
     load<Disputes>('disputes.geo.json'),
+    load<ClaimTopology>('claims.topo.json').then(decodeClaims),
     load<OccupiedTopology>('occupied.topo.json').then(decodeOccupied),
     load<SuccessionData>('succession.json'),
   ])
   const [data, map] = await Promise.all([
     borders,
-    createMap('map', disputes, (place) => ready && selectAt(place), (place) => ready && selectPlace(place)),
+    createMap('map', disputes, claims, (place) => ready && selectAt(place), (place) => ready && selectPlace(place)),
   ])
   const occupied = groupOccupied(outlines, data.objects.territories.geometries.map(({ properties }) => properties))
   map.occupy(occupied)
@@ -76,7 +79,7 @@ async function start() {
   }
   // The slider moves one border change at a time, so eras with more changes get more room.
   const years = changeYears(
-    [...territories, ...SATELLITES, ...[...disputes.features, ...occupied.features].map(({ properties }) => properties)],
+    [...territories, ...SATELLITES, ...[...disputes.features, ...claims.features, ...occupied.features].map(({ properties }) => properties)],
   )
   const last = years.length - 1
 
@@ -101,6 +104,7 @@ async function start() {
     next.disabled = index === last
     const isNow = ({ properties: { from, to } }: { properties: { from: number; to: number } }) => from <= year && year <= to
     element('disputed-key').hidden = !disputes.features.some(isNow)
+    element('claimed-key').hidden = !claims.features.some(isNow)
     element('occupied-key').hidden = !occupied.features.some(isNow)
     updatePanel()
     saveAddress()
@@ -140,14 +144,20 @@ async function start() {
     if (followed) map.spotlight(followed.holders(shownYear).map(({ name }) => name))
     const dispute = place && disputeAt(disputes, place, shownYear)
     const occupation = place && occupationAt(occupied, place, shownYear)
+    const claimed = state ? claimsBy(claims, state, shownYear) : []
     const satellites = state ? satellitesOf(state, shownYear) : []
-    if (state && !selected.view) map.highlight([state], highlightedPlace, satellites.map((satellite) => satellite.state))
+    if (state && !selected.view) {
+      const names = satellites.map((satellite) => satellite.state)
+      map.highlight([state], highlightedPlace, names, claimed.map(({ claimedBy }) => claimedBy))
+    }
     const holder = place && holderOf(place, state)
     // A state's panel only mentions what happened at the clicked place while that state holds it.
     const holds = !state || (holder && belongsTo(state, holder))
     panel.update(shownYear, {
       dispute: holds ? dispute : undefined,
       occupation: holds ? occupation : undefined,
+      claims: holds && place ? claimsAt(claims, place, shownYear) : [],
+      claimed,
       occupations: state ? occupationsBy(occupied, state, shownYear) : [],
       satellites,
       satellite: state ? satelliteIn(state, shownYear) : undefined,
@@ -166,8 +176,9 @@ async function start() {
   }
 
   function selectPlace(place: Place, name?: string) {
-    const periods = historyAt(place, name)
-    if (!periods.length) return clear()
+    const known = historyAt(place, name)
+    if (!known.length && !map.isLand(place)) return clear()
+    const periods = known.length ? known : NO_STATE
     selected = { place }
     unfollow()
     map.highlight()
@@ -219,8 +230,8 @@ async function start() {
   function selectAt(place: Place) {
     const holder = holderOf(place)
     if (holder) selectState(wholeOf(holder), place)
-    // Disputed land can have no state in the data, but it still has a story.
-    else if (disputeAt(disputes, place, shownYear)) selectPlace(place)
+    // Land without a state in the data still has a story. Outlines of disputes and claims can reach past the coast.
+    else if (map.isLand(place) || disputeAt(disputes, place, shownYear)) selectPlace(place)
     else clear()
   }
   window.addEventListener('keydown', ({ key }) => key === 'Escape' && clear())

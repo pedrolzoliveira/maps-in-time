@@ -1,4 +1,5 @@
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson'
+import { contains } from './history.ts'
 
 /**
  * Land that crosses the 180° line jumps from one side of the map to the other, which draws as a band
@@ -58,3 +59,11 @@ export function unwrapLand(land: Feature | FeatureCollection): FeatureCollection
     features: features.map((item) => ({ ...item, geometry: unwrapGeometry(item.geometry) })),
   }
 }
+
+/** Whether a place is on land. Unwrapped land can run past 180° on either side. */
+export const isOnLand = ({ features }: FeatureCollection, [lng, lat]: Position): boolean =>
+  features.some(
+    ({ geometry }) =>
+      (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') &&
+      [lng, lng - 360, lng + 360].some((x) => contains(geometry, [x, lat])),
+  )

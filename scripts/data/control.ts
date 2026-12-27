@@ -8,11 +8,11 @@ import { areaOf } from '../../src/geometry.ts'
 import { labelFor } from '../../src/territories.ts'
 import type { Territory, TerritoryFeature } from './transform.ts'
 
-type Shape = Polygon | MultiPolygon
+export type Shape = Polygon | MultiPolygon
 
-const polygonsOf = ({ type, coordinates }: Shape): Position[][][] => (type === 'Polygon' ? [coordinates] : coordinates)
+export const polygonsOf = ({ type, coordinates }: Shape): Position[][][] => (type === 'Polygon' ? [coordinates] : coordinates)
 
-const boxSize = ([ring]: Position[][]) => {
+export const boxSize = ([ring]: Position[][]) => {
   const [xs, ys] = [ring.map(([x]) => x), ring.map(([, y]) => y)]
   const size = (values: number[]) =>
     values.reduce((max, v) => Math.max(max, v), -Infinity) - values.reduce((min, v) => Math.min(min, v), Infinity)
@@ -35,7 +35,7 @@ function sidesOf([ring]: Position[][]): string {
 }
 
 /** Runs a mapshaper command on shapes and gives back one shape, or nothing if no land is left. */
-async function combine(commands: string, input: Record<string, Shape[]>): Promise<Shape | undefined> {
+export async function combine(commands: string, input: Record<string, Shape[]>): Promise<Shape | undefined> {
   const files = Object.fromEntries(
     Object.entries(input).map(([name, shapes]) => [
       name,
@@ -52,8 +52,8 @@ async function combine(commands: string, input: Record<string, Shape[]>): Promis
 }
 
 /** The part of a shape inside a piece of land. */
-const inside = (shape: Shape, land: Shape[]) => combine('-i shape.json -clip land.json', { 'shape.json': [shape], 'land.json': land })
-const outside = (shape: Shape, land: Shape[]) => combine('-i shape.json -erase land.json', { 'shape.json': [shape], 'land.json': land })
+export const inside = (shape: Shape, land: Shape[]) => combine('-i shape.json -clip land.json', { 'shape.json': [shape], 'land.json': land })
+export const outside = (shape: Shape, land: Shape[]) => combine('-i shape.json -erase land.json', { 'shape.json': [shape], 'land.json': land })
 
 const boxShape = ([west, south, east, north]: [number, number, number, number]): Polygon => ({
   type: 'Polygon',
@@ -68,7 +68,7 @@ function todaysCountry(name: string): Shape {
   return country.geometry
 }
 
-function landOf(shapes: Feature<Shape, Territory>[], [state, year]: Land): Shape[] {
+export function landOf(shapes: Feature<Shape, Territory>[], [state, year]: Land): Shape[] {
   if (year === 'today') return [todaysCountry(state)]
   const found = shapes.filter(({ properties: { name, from, to } }) => name === state && from <= year && year <= to)
   if (!found.length) throw new Error(`No territory named ${state} in ${year}`)

@@ -43,6 +43,9 @@ export function prefer(name: string, territories: State[]): State[] {
   })
 }
 
+/** For a place that no state in the data ever held. */
+export const NO_STATE: Period[] = [{ from: FIRST_YEAR, to: LAST_YEAR, territories: [] }]
+
 /** Joins the territories that covered one place into periods from the first year to the last, gaps included. */
 export function toPeriods(territories: State[], nameOf = ({ name }: State) => name): Period[] {
   if (!territories.length) return []

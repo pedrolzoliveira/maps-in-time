@@ -85,6 +85,7 @@ body {
   vertical-align: -0.05rem;
   background: repeating-linear-gradient(135deg, #2b2f3396 0 1px, transparent 1px 3px), #b3a07c;
 }
+#claimed-key::before { border: 1px dashed #5d5f5c; background: radial-gradient(circle, #2b2f3399 0.7px, transparent 1px) 0 0 / 4px 4px, #f1eee4; }
 #occupied-key::before { background: repeating-linear-gradient(45deg, #fbfaf5cc 0 2px, transparent 2px 4px), #7d9cb5; }
 
 #contribute {
@@ -194,6 +195,10 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 
 .note { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .note dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0.5rem 0; }
+.note h4 { margin: 0.75rem 0 0; font-size: 1rem; }
+.note .claim p { margin: 0.25rem 0; }
+.note summary { padding: 0.4rem 0; cursor: pointer; }
+.note details p { margin: 0 0 0.5rem 1rem; }
 .note dt { color: #5d5f5c; }
 .note dd { margin: 0; }
 

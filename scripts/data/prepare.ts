@@ -3,9 +3,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import mapshaper from 'mapshaper'
 import { feature } from 'topojson-client'
+import { CLAIMED_LANDS } from '../../data/claims.ts'
 import { OCCUPATIONS } from '../../data/control.ts'
 import { CORRECTIONS } from '../../data/corrections.ts'
 import { PALETTE } from '../../src/palette.ts'
+import { claimOutlines } from './claims.ts'
 import { assignColors, colorKey, type Shape } from './colors.ts'
 import { correct, labelSpots, occupationOutlines } from './control.ts'
 import { disputeOutlines } from './disputes.ts'
@@ -48,13 +50,21 @@ for (const [index, spot] of await labelSpots(features, occupied)) shapes[index].
 const output = JSON.stringify(topology)
 await writeFile(OUTPUT, output)
 
-// The same border is often part of several outlines, and TopoJSON stores it once.
-const shared = await mapshaper.applyCommands('-i occupied.json name=occupied -o out.json format=topojson quantization=100000', {
-  'occupied.json': JSON.stringify(occupied),
-})
-await writeFile('public/data/occupied.topo.json', shared['out.json'])
+const claimed = await claimOutlines(features, CLAIMED_LANDS)
+
+/** The same border is often part of several outlines, and TopoJSON stores it once. */
+async function writeOutlines(name: string, outlines: unknown): Promise<number> {
+  const files = await mapshaper.applyCommands(`-i ${name}.json name=${name} -o out.json format=topojson quantization=100000`, {
+    [`${name}.json`]: JSON.stringify(outlines),
+  })
+  await writeFile(`public/data/${name}.topo.json`, files['out.json'])
+  return files['out.json'].length
+}
+const occupiedSize = await writeOutlines('occupied', occupied)
+const claimedSize = await writeOutlines('claims', claimed)
 
 const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`
 console.log(`${territories.features.length} territories written, ${composites} composites left out`)
 console.log(`${OUTPUT}: ${mb(output.length)}, ${mb(gzipSync(output).length)} gzipped`)
-console.log(`${occupied.features.length} occupied outlines written, ${mb(shared['out.json'].length)}`)
+console.log(`${occupied.features.length} occupied outlines written, ${mb(occupiedSize)}`)
+console.log(`${claimed.features.length} claimed outlines written, ${mb(claimedSize)}`)
