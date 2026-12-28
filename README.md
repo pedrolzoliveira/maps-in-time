@@ -130,11 +130,10 @@ The borders change once a year, so the map shows land that changed hands, not th
 ## GIFs
 
 The **GIF** button makes an animated picture of the map to share. Choose the years, the colors, and either the whole world or the part
-on the screen. A long span skips some years, early ones the most. The population stops in 2023, where its estimates end, and has
-stronger colors than on the site, so that recent growth shows.
+on the screen. A long span skips some years, early ones the most. The population stops in 2023, where its estimates end.
 
-The GIF is made in the visitor's own browser and isn't sent anywhere. It has the credits that the data licenses ask for, and says that
-it was made with mapsintime.org.
+The GIF is made in the visitor's own browser and isn't sent anywhere. The site only [counts](#visit-counts) that one was made.
+Each GIF has the credits that the data licenses ask for, and says that it was made with mapsintime.org.
 
 ---
 
@@ -172,20 +171,23 @@ Search names are in `data/aliases.ts`. How the borders, disputes and claims are 
 
 ## Visit counts
 
-https://mapsintime.org/ counts its visits, to show whether people use the map. It uses [GoatCounter](https://www.goatcounter.com),
-an open-source counter that sets no cookies and doesn't follow anyone to other sites.
+https://mapsintime.org/ counts its visits and the GIFs that people make, to show whether people use the map. It uses
+[GoatCounter](https://www.goatcounter.com), an open-source counter that sets no cookies and doesn't follow anyone to other sites.
 
-**[See the visit counts](https://mapsintime.goatcounter.com/)**. They are open to everyone.
+**[See the counts](https://mapsintime.goatcounter.com/)**. They are open to everyone. GIFs are listed there as `gif-made`.
 
-* **What is counted:** the number of visits, the site a visit came from, the browser and operating system, the screen size, the
+* **What is counted for a visit:** that it happened, the site it came from, the browser and operating system, the screen size, the
   language, and the country or region
-* **What is not counted:** the years, countries and wars that you open, what you search for, and how long you stay
+* **What is counted for a GIF:** only that one was made. The request says nothing about the GIF, but like any request it shows
+  GoatCounter the browser, language and IP address, which it uses as it does for a visit
+* **What is not counted:** the years, view and area of a GIF, the years, countries and wars that you open, what you search for, and
+  how long you stay
 
 GoatCounter works out the country from the IP address. It keeps a visitor's IP address and browser in memory for up to eight hours,
 so that reloading the page doesn't count as a new visit, and never saves the IP address. See its
 [privacy policy](https://www.goatcounter.com/help/privacy).
 
-Copies of the site that run elsewhere, such as on your computer, are not counted. The code is in `index.html`.
+Copies of the site that run elsewhere, such as on your computer, are not counted. The code is in `index.html` and `src/counter.ts`.
 
 ---
 

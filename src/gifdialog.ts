@@ -1,3 +1,4 @@
+import { countGif } from './counter.ts'
 import { makeGif } from './gifmaker.ts'
 import { createPicture, loadFonts, WHOLE_WORLD, type World } from './gifpicture.ts'
 import { gifDelays, gifYears } from './gifyears.ts'
@@ -103,6 +104,7 @@ export function createGifDialog(dialog: HTMLDialogElement, world: World, viewOf:
       frame.replaceChildren(picture.canvas)
       const gif = await makeGif(picture, years, (done) => (progress.value = done), own.signal)
       if (own.signal.aborted) return
+      countGif()
       reset()
       result = URL.createObjectURL(gif)
       const image = new Image(picture.canvas.width, picture.canvas.height)

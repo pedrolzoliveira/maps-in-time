@@ -29,6 +29,16 @@ test('every year has a picture and every picture a year', () => {
   assert.deepEqual(pictures.sort((a, b) => a - b), [...years].sort((a, b) => a - b))
 })
 
+test('the pictures have the colors of the key', () => {
+  const colors = Array.from({ length: LEVELS }, (_, level) => colorOf(level)).flat()
+  for (const year of years) {
+    const png = readFileSync(`public/data/heat/${year}.png`)
+    const at = png.indexOf('PLTE') + 4
+    // The first color is for land with almost nobody.
+    assert.deepEqual([...png.subarray(at + 3, at + png.readUInt32BE(at - 8))], colors, `${year}`)
+  }
+})
+
 test('writes a picture with a palette', () => {
   const png = encodePng(Uint8Array.of(0, 1, 2, 1), 2, [[0, 0, 0], [1, 2, 3], [4, 5, 6]])
   assert.equal(png.readUInt32BE(16), 2)

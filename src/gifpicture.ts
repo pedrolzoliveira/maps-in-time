@@ -55,23 +55,6 @@ const CREDITS: Record<Coloring, string> = {
 }
 const HEAT_NOTE = 'Estimated every 1,000 years until 1 CE, every 100 until 1700, then every 10. Steady change in between.'
 
-/**
- * People per km² and their color. These change fastest where most people live, so that the growth since 1800 shows
- * while a GIF plays, more than it would with the colors of the site.
- */
-const CROWDS: [density: number, color: Color][] = [
-  [0.3, [252, 236, 184]], [4, [248, 200, 104]], [20, [238, 138, 60]], [70, [212, 62, 48]],
-  [200, [160, 24, 92]], [600, [88, 26, 124]], [3000, [22, 10, 54]],
-]
-/** The color of a level of the heat map, from 0 to LEVELS - 1. */
-export function crowdColor(level: number): Color {
-  const strength = level / (LEVELS - 1)
-  const next = Math.max(1, CROWDS.findIndex(([density], i) => i === CROWDS.length - 1 || strengthOf(density) >= strength))
-  const [[low, before], [high, after]] = [CROWDS[next - 1], CROWDS[next]]
-  const passed = Math.min(1, (strength - strengthOf(low)) / (strengthOf(high) - strengthOf(low)))
-  return before.map((value, i) => Math.round(value + (after[i] - value) * passed)) as Color
-}
-
 const toColor = (hex: string): Color => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as Color
 const mercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-POLE, Math.min(POLE, lat)) * RADIANS) / 2)) / RADIANS
 
@@ -258,7 +241,7 @@ export function createPicture(world: World, coloring: Coloring, [west, south, ea
       if (on) {
         for (let level = 0; level < LEVELS; level++) {
           const [from, to] = [level, level + 1].map((edge) => Math.round(x + (long * edge) / LEVELS))
-          on.fillStyle = `rgb(${crowdColor(level).join()})`
+          on.fillStyle = `rgb(${colorOf(level).join()})`
           on.fillRect(from, y, to - from, tall)
         }
         on.fillStyle = INK
@@ -415,7 +398,7 @@ export function createPicture(world: World, coloring: Coloring, [west, south, ea
     colors: [
       SEA, LAND, PAPER, INK,
       ...(coloring === 'borders' ? PALETTE : coloring === 'religions' ? [...GROUPS.map(({ color }) => color), NO_DATA] : []),
-    ].map(toColor).concat(heat ? Array.from({ length: LEVELS }, (_, level) => crowdColor(level)) : []),
+    ].map(toColor).concat(heat ? Array.from({ length: LEVELS }, (_, level) => colorOf(level)) : []),
     async draw(year: number) {
       // Fetched first, so that the last picture stays until this one is ready.
       const people = await heat?.(year)
@@ -454,10 +437,8 @@ function createHeat({ heatYears, heatUrl }: World, width: number, height: number
   const pixels = new Uint32Array(image.data.buffer)
   // The bytes of a color, in the order that this device reads them as one number.
   const packed = ([red, green, blue]: Color) => new Uint32Array(new Uint8Array([red, green, blue, 255]).buffer)[0]
-  const paint = (paletteOf: (level: number) => Color) => [0, ...Array.from({ length: LEVELS }, (_, level) => packed(paletteOf(level)))]
-  const colors = paint(crowdColor)
-  // The pictures have the colors of the site, which tell the levels.
-  const levels = new Map(paint(colorOf).map((color, level) => [color, level]))
+  const colors = [0, ...Array.from({ length: LEVELS }, (_, level) => packed(colorOf(level)))]
+  const levels = new Map(colors.map((color, level) => [color, level]))
   const loaded = new Map<number, Promise<Float32Array>>()
 
   async function load(year: number): Promise<Float32Array> {

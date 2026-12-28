@@ -259,7 +259,8 @@ async function start() {
     updateColors()
   }
 
-  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/heat/${year}.png`
+  // The number changes with the colors, so that a browser doesn't show pictures that it kept from before.
+  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/heat/${year}.png?colors=2`
   /** Redraws the colors that change with the year, besides those of the borders. */
   function updateColors() {
     if (coloring === 'population') {
