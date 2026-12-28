@@ -2,7 +2,7 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { feature } from 'topojson-client'
-import type { MultiPolygon, Polygon } from 'geojson'
+import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import type { WarEvent } from '../scripts/data/warlist.ts'
 import type { Topology } from 'topojson-specification'
 import landUrl from 'world-atlas/land-50m.json?url'
@@ -79,6 +79,10 @@ export interface WorldMap {
   mark(place?: Place): void
   /** Draws the occupied lands over the borders. */
   occupy(occupied: Occupied): void
+  /** All land, whoever held it. */
+  ground: FeatureCollection
+  /** The part of the world on the screen. */
+  view(): Box
   /** Whether a place is on land, held by a state or not. */
   isLand(place: Place): boolean
   /**
@@ -462,6 +466,8 @@ export async function createMap(
   let picture: string | undefined
 
   return {
+    ground,
+    view: () => map.getBounds().toArray().flat() as Box,
     isLand: (place) => isOnLand(ground, place),
     occupy(occupied) {
       source('occupied').setData(occupied)

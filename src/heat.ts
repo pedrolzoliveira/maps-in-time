@@ -5,19 +5,25 @@ export const [NORTH, SOUTH] = [78, -57]
 export const [LEAST, MOST] = [0.3, 3000]
 export const TICKS = [1, 10, 100, 1000]
 
-/** From light to dark in one hue. */
-const RAMP: [number, number, number][] = [[246, 222, 192], [240, 184, 135], [225, 134, 84], [194, 80, 48], [146, 38, 28], [84, 12, 20]]
 export const LEVELS = 20
-
-/** The color of a level, from 0 to LEVELS - 1. */
-export function colorOf(level: number): [number, number, number] {
-  const at = (level / (LEVELS - 1)) * (RAMP.length - 1)
-  const low = Math.min(RAMP.length - 2, Math.floor(at))
-  return RAMP[low].map((value, i) => Math.round(value + (RAMP[low + 1][i] - value) * (at - low))) as [number, number, number]
-}
 
 /** Where a density is between the faintest color and the strongest, from 0 to 1. Below 0 it is not shown. */
 export const strengthOf = (density: number) => Math.log(density / LEAST) / Math.log(MOST / LEAST)
+
+/** People per km² and their color. These change fastest where most people live, so that the growth since 1800 shows. */
+const RAMP: [density: number, color: [number, number, number]][] = [
+  [LEAST, [252, 236, 184]], [4, [248, 200, 104]], [20, [238, 138, 60]], [70, [212, 62, 48]],
+  [200, [160, 24, 92]], [600, [88, 26, 124]], [MOST, [22, 10, 54]],
+]
+
+/** The color of a level, from 0 to LEVELS - 1. After a change here, the pictures need new colors too: `npm run data:heat`. */
+export function colorOf(level: number): [number, number, number] {
+  const strength = level / (LEVELS - 1)
+  const next = Math.max(1, RAMP.findIndex(([density], i) => i === RAMP.length - 1 || strengthOf(density) >= strength))
+  const [[low, before], [high, after]] = [RAMP[next - 1], RAMP[next]]
+  const passed = Math.min(1, (strength - strengthOf(low)) / (strengthOf(high) - strengthOf(low)))
+  return before.map((value, i) => Math.round(value + (after[i] - value) * passed)) as [number, number, number]
+}
 
 /** The closest year that has a picture. */
 export const closestYear = (years: number[], year: number) =>
