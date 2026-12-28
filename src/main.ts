@@ -19,7 +19,8 @@ import { createLineages, type Lineage } from './lineage.ts'
 import { createColoring, isColoring } from './coloring.ts'
 import { countAround, REACHES, unpack } from './around.ts'
 import { createGifDialog } from './gifdialog.ts'
-import { closestYear } from './heat.ts'
+import { closestYear, formatScale, parseScale, type Scale, USUAL_SCALE } from './heat.ts'
+import { colorHeat, type HeatPicture, loadHeat } from './heatpicture.ts'
 import { type Coloring, createMap } from './map.ts'
 import { createPanel } from './panel.ts'
 import { between, countPeople, countWorld, formatPeople, type Population } from './population.ts'
@@ -41,6 +42,8 @@ const STEP_MS = 450
 const [WAR_STEP_MS, WAR_MS] = [3500, 60_000]
 /** The search box lists no more than this. */
 const MOST_FOUND = 60
+/** The pictures of the population that stay ready. */
+const MOST_PICTURES = 4
 const PHONE = window.matchMedia('(max-width: 700px)')
 const TICKS = [-3400, 1, 1000, 1500, 1800, 1900, LAST_YEAR]
 
@@ -174,7 +177,9 @@ async function start() {
     history.replaceState(
       null,
       '',
-      `${location.pathname}${coloring === 'borders' ? '' : `?show=${coloring}`}#${encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))}`,
+      `${location.pathname}${coloring === 'borders' ? '' : `?show=${coloring}`}${
+        coloring === 'population' && !isUsual(scale) ? `&scale=${formatScale(scale)}` : ''
+      }#${encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))}`,
     )
   const panel = createPanel(element('panel'), (year) => (stop(), show(year)), (name) => selectState(name, selected.place), () => dismiss(), (next) => {
     reach = next
@@ -236,11 +241,24 @@ async function start() {
   }
 
   let coloring: Coloring = 'borders'
-  const switcher = createColoring(element('coloring'), PHONE.matches, (next) => {
-    colorBy(next)
-    updateAround()
-    saveAddress()
-  })
+  const isUsual = ({ from, to }: Scale) => from === USUAL_SCALE.from && to === USUAL_SCALE.to
+  /** The range of people per km² that the colors of the population cover. */
+  let scale = parseScale(new URLSearchParams(location.search).get('scale') ?? '') ?? USUAL_SCALE
+  const switcher = createColoring(
+    element('coloring'),
+    PHONE.matches,
+    scale,
+    (next) => {
+      colorBy(next)
+      updateAround()
+      saveAddress()
+    },
+    (next) => {
+      scale = next
+      drawHeat()
+    },
+    () => saveAddress(),
+  )
 
   function colorBy(next: Coloring) {
     coloring = next
@@ -259,16 +277,50 @@ async function start() {
     updateColors()
   }
 
-  // The number changes with the colors, so that a browser doesn't show pictures that it kept from before.
-  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/heat/${year}.png?colors=2`
+  // The number changes with the pictures, so that a browser doesn't use those that it kept from before.
+  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/heat/${year}.png?levels=1`
+  const heatPictures = new Map<number, Promise<HeatPicture>>()
+  /** Loads where people lived in a year, and keeps the last few. */
+  function heatOf(year: number) {
+    const loading = heatPictures.get(year) ?? loadHeat(pictureOf(year))
+    heatPictures.delete(year)
+    heatPictures.set(year, loading)
+    if (heatPictures.size > MOST_PICTURES) heatPictures.delete(heatPictures.keys().next().value!)
+    loading.catch(() => heatPictures.delete(year))
+    return loading
+  }
+
+  let shownHeat: { year: number; picture?: HeatPicture } | undefined
+  let drawing: number | undefined
+  /** Colors the population on the map, at most once for each time that the screen changes. */
+  function drawHeat() {
+    drawing ??= requestAnimationFrame(() => {
+      drawing = undefined
+      if (shownHeat?.picture) map.heat(colorHeat(shownHeat.picture, scale))
+    })
+  }
+
+  async function showHeat(year: number) {
+    if (shownHeat?.year === year) return
+    // The last picture stays until this one is there.
+    const next = (shownHeat = { year, picture: shownHeat?.picture })
+    try {
+      next.picture = await heatOf(year)
+      if (shownHeat === next) drawHeat()
+    } catch (error) {
+      console.error(error)
+      // Coming back to the year tries again.
+      if (shownHeat === next) shownHeat = { year: NaN, picture: next.picture }
+    }
+  }
   /** Redraws the colors that change with the year, besides those of the borders. */
   function updateColors() {
     if (coloring === 'population') {
       const year = closestYear(heatYears, shownYear)
-      map.heat(new URL(pictureOf(year), location.href).href)
+      showHeat(year)
       // The next picture is ready by the time that playing gets there.
       const following = heatYears[heatYears.indexOf(year) + 1]
-      if (following) new Image().src = pictureOf(following)
+      if (following) heatOf(following).catch(() => {})
       // The estimates end before today, so the last one keeps its own year.
       const counted = Math.min(shownYear, population.years.at(-1)!)
       switcher.population(counted, countWorld(population, counted), year)
@@ -556,7 +608,7 @@ async function start() {
   element('gif').addEventListener('click', () => {
     stop()
     // A war is best seen up close, in its own years.
-    gif.open({ from: war ? axis[0] : START_YEAR, to: war ? axis.at(-1)! : LAST_YEAR, coloring, here: Boolean(war) })
+    gif.open({ from: war ? axis[0] : START_YEAR, to: war ? axis.at(-1)! : LAST_YEAR, coloring, scale, here: Boolean(war) })
   })
 
   /** Stays in the chosen year if the state existed then, and otherwise goes to its first year. */

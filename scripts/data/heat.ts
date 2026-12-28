@@ -1,7 +1,7 @@
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { deflateSync } from 'node:zlib'
 import { COLUMNS as WIDE, ROWS as HIGH, toByte } from '../../src/around.ts'
-import { colorOf, LEVELS, NORTH, SOUTH, strengthOf } from '../../src/heat.ts'
+import { LEVELS, NORTH, SOUTH, strengthOf } from '../../src/heat.ts'
 import { FIRST_YEAR } from '../../src/timeline.ts'
 import { HEIGHT, WIDTH } from './grid.ts'
 import { openHyde } from './hyde.ts'
@@ -40,11 +40,12 @@ function draw(cells: Float32Array): Buffer {
     const upTo = (row: number) => sums[Math.floor(row)] + (row % 1) * (sums[Math.floor(row) + 1] - sums[Math.floor(row)])
     for (let y = 0; y < ROWS; y++) {
       const strength = strengthOf((upTo(edges[y + 1]) - upTo(edges[y])) / (areaTo(edges[y + 1]) - areaTo(edges[y])))
-      // Color 0 is for land with almost nobody.
+      // Level 0 is for land with almost nobody.
       if (strength >= 0) pixels[y * COLUMNS + x] = 1 + Math.min(LEVELS - 1, Math.floor(strength * LEVELS))
     }
   }
-  return encodePng(pixels, COLUMNS, [[0, 0, 0], ...Array.from({ length: LEVELS }, (_, level) => colorOf(level))])
+  // As bright as the level. The site picks the colors, because visitors can change them.
+  return encodePng(pixels, COLUMNS, Array.from({ length: LEVELS + 1 }, (_, level) => [level, level, level]))
 }
 
 /** Adds up the people in the larger cells. */

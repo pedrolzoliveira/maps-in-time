@@ -1,28 +1,71 @@
 /** The heat map covers these latitudes, because hardly anyone lives beyond them. */
 export const [NORTH, SOUTH] = [78, -57]
 
-/** People per km², from the faintest color to the strongest. Each step up multiplies, because cities are thousands of times denser. */
-export const [LEAST, MOST] = [0.3, 3000]
-export const TICKS = [1, 10, 100, 1000]
+/** People per km², from the emptiest land in the pictures to the most crowded. Each step up multiplies, because cities are thousands of times denser. */
+export const [LEAST, MOST] = [0.003, 3000]
 
-export const LEVELS = 20
+/** The pictures only hold levels, and get their colors here. */
+export const LEVELS = 60
 
-/** Where a density is between the faintest color and the strongest, from 0 to 1. Below 0 it is not shown. */
+/** Where a density is between the least and the most, from 0 to 1. Below 0 it is not in the pictures. */
 export const strengthOf = (density: number) => Math.log(density / LEAST) / Math.log(MOST / LEAST)
 
-/** People per km² and their color. These change fastest where most people live, so that the growth since 1800 shows. */
-const RAMP: [density: number, color: [number, number, number]][] = [
-  [LEAST, [252, 236, 184]], [4, [248, 200, 104]], [20, [238, 138, 60]], [70, [212, 62, 48]],
-  [200, [160, 24, 92]], [600, [88, 26, 124]], [MOST, [22, 10, 54]],
-]
+/** The density that a level starts at. */
+export const densityOf = (level: number) => LEAST * (MOST / LEAST) ** (level / LEVELS)
 
-/** The color of a level, from 0 to LEVELS - 1. After a change here, the pictures need new colors too: `npm run data:heat`. */
-export function colorOf(level: number): [number, number, number] {
-  const strength = level / (LEVELS - 1)
-  const next = Math.max(1, RAMP.findIndex(([density], i) => i === RAMP.length - 1 || strengthOf(density) >= strength))
-  const [[low, before], [high, after]] = [RAMP[next - 1], RAMP[next]]
-  const passed = Math.min(1, (strength - strengthOf(low)) / (strengthOf(high) - strengthOf(low)))
+/** The levels that get a color. Land below them stays blank, and all above them has the strongest color. */
+export interface Scale {
+  from: number
+  to: number
+}
+export const USUAL_SCALE: Scale = { from: 20, to: LEVELS }
+/** The colors cover at least a tenfold difference. */
+export const NARROWEST = 10
+
+/** Where people per km² start and end being told apart, and their colors. These change fastest where most people live, so that the growth since 1800 shows. */
+const RAMP: [density: number, color: [number, number, number]][] = [
+  [0.3, [252, 236, 184]], [4, [248, 200, 104]], [20, [238, 138, 60]], [70, [212, 62, 48]],
+  [200, [160, 24, 92]], [600, [88, 26, 124]], [3000, [22, 10, 54]],
+]
+const FAINTEST = RAMP[0][0]
+const STOPS = RAMP.map(([density, color]) => [Math.log(density / FAINTEST) / Math.log(RAMP.at(-1)![0] / FAINTEST), color] as const)
+
+/** A color of the ramp, from 0 for the faintest to 1 for the strongest. */
+function rampAt(strength: number): [number, number, number] {
+  const next = Math.max(1, STOPS.findIndex(([stop], i) => i === STOPS.length - 1 || stop >= strength))
+  const [[low, before], [high, after]] = [STOPS[next - 1], STOPS[next]]
+  const passed = Math.min(1, (strength - low) / (high - low))
   return before.map((value, i) => Math.round(value + (after[i] - value) * passed)) as [number, number, number]
+}
+
+/** The colors of a scale, one for each of its levels. Another scale stretches or squeezes the same colors. */
+export const colorsOf = ({ from, to }: Scale) => Array.from({ length: to - from }, (_, level) => rampAt(level / (to - from - 1)))
+
+/** The bytes of colors, in the order that this device reads them as one number. The first is for blank land. */
+export function packedColors(scale: Scale): Uint32Array {
+  const colors = colorsOf(scale)
+  return new Uint32Array(new Uint8Array([0, 0, 0, 0, ...colors.flatMap((color) => [...color, 255])]).buffer)
+}
+
+/** Densities to write below the colors: 1, 10, 100, and also 3, 30 and so on where there is room. */
+export function ticksOf({ from, to }: Scale): number[] {
+  const steps = to - from > 25 ? [1] : [1, 3]
+  // A little room, because levels are not exact numbers.
+  const [least, most] = [densityOf(from) * 0.99, densityOf(to) * 1.01]
+  return [-3, -2, -1, 0, 1, 2, 3]
+    .flatMap((power) => steps.map((step) => Number((step * 10 ** power).toPrecision(1))))
+    .filter((density) => density >= least && density <= most)
+}
+
+export const formatDensity = (density: number) => density.toLocaleString('en', { maximumSignificantDigits: 2 })
+
+/** A scale in the address of the page, in people per km²: "0.03-300". */
+export const formatScale = ({ from, to }: Scale) => [from, to].map((level) => Number(densityOf(level).toPrecision(2))).join('-')
+
+export function parseScale(text: string): Scale | undefined {
+  const [, ...densities] = /^(\d*\.?\d+)-(\d*\.?\d+)$/.exec(text) ?? []
+  const [from, to] = densities.map((density) => Math.max(0, Math.min(LEVELS, Math.round(strengthOf(Number(density)) * LEVELS))))
+  return to - from >= NARROWEST ? { from, to } : undefined
 }
 
 /** The closest year that has a picture. */

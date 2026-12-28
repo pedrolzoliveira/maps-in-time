@@ -199,7 +199,47 @@ body {
 #coloring a { color: inherit; }
 #coloring .world { display: inline-flex; flex-direction: column; vertical-align: top; }
 #coloring .world strong { margin: 0; }
-.ramp { height: 0.75rem; margin-top: 0.3rem; border-radius: 2px; }
+.scale { --handle: 1.25rem; }
+.track-of-scale { position: relative; height: 1.75rem; }
+.ramp { position: absolute; inset: 0.5rem 0; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
+/* One slider for each end, on top of each other. Only their handles take the pointer. */
+.scale input {
+  position: absolute;
+  left: calc(var(--handle) / -2);
+  width: calc(100% + var(--handle));
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+  touch-action: none;
+}
+.scale input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--handle);
+  height: 1.75rem;
+  border: 0.35rem solid transparent;
+  border-width: 0.1rem 0.35rem;
+  border-radius: 0.6rem;
+  background: var(--accent) padding-box;
+  box-shadow: inset 0 0 0 2px var(--paper);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.scale input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--handle);
+  height: 1.75rem;
+  border: 0.35rem solid transparent;
+  border-width: 0.1rem 0.35rem;
+  border-radius: 0.6rem;
+  background: var(--accent) padding-box;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+#coloring .scale .title { display: flex; justify-content: space-between; align-items: center; min-height: 2rem; margin-top: 0.4rem; }
+#coloring .title strong { margin: 0; }
+#coloring .reset { height: 2rem; margin-right: -0.4rem; padding: 0 0.4rem; color: var(--accent); }
 .ramp-ticks { position: relative; height: 1.2rem; font-size: 0.875rem; }
 .ramp-ticks span { position: absolute; transform: translateX(-50%); }
 
@@ -469,7 +509,7 @@ button:disabled { opacity: 0.3; cursor: default; background: none; }
 @media (max-width: 700px) {
   body { grid-template: auto 1fr auto auto / 1fr; }
   #map, #contribute, #coloring, #tree { grid-row: 2; }
-  #coloring { margin: 3.25rem 0.5rem 0; max-height: calc(100% - 3.5rem); }
+  #coloring { margin: 3.25rem 0.5rem 0; max-height: calc(100% - 8rem); }
   #coloring button { height: 2.5rem; }
   #tree { padding-top: 0; }
   #panel:has(.tree-note:not([hidden])) { height: 26dvh; }
