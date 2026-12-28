@@ -3,6 +3,7 @@ import { makeGif } from './gifmaker.ts'
 import { createPicture, loadFonts, WHOLE_WORLD, type World } from './gifpicture.ts'
 import { gifDelays, gifYears } from './gifyears.ts'
 import { isColoring } from './coloring.ts'
+import { type Scale, USUAL_SCALE } from './heat.ts'
 import type { Coloring } from './map.ts'
 import type { Box } from './territories.ts'
 import { FIRST_YEAR, formatYear, LAST_YEAR, parseYear } from './timeline.ts'
@@ -12,6 +13,8 @@ export interface Start {
   from: number
   to: number
   coloring: Coloring
+  /** What the colors of the population cover. */
+  scale: Scale
   /** Whether to start with the part of the world on the screen instead of all of it. */
   here: boolean
 }
@@ -32,6 +35,7 @@ export function createGifDialog(dialog: HTMLDialogElement, world: World, viewOf:
   const download = find<HTMLAnchorElement>('.download')
 
   let here: Box = WHOLE_WORLD
+  let scale = USUAL_SCALE
   let job: AbortController | undefined
   let result: string | undefined
 
@@ -73,7 +77,7 @@ export function createGifDialog(dialog: HTMLDialogElement, world: World, viewOf:
       to.value && parseYear(to.value)! > chosen.to ? ` The population estimates end in ${formatYear(chosen.to)}.` : ''
     }`
     try {
-      const picture = createPicture(world, chosen.coloring, chosen.box, years)
+      const picture = createPicture(world, chosen.coloring, chosen.box, years, scale)
       await picture.draw(chosen.to)
       if (token === latest) frame.replaceChildren(picture.canvas)
     } catch (error) {
@@ -100,7 +104,7 @@ export function createGifDialog(dialog: HTMLDialogElement, world: World, viewOf:
     progress.value = 0
     about.textContent = 'Making the GIF…'
     try {
-      const picture = createPicture(world, chosen.coloring, chosen.box, years)
+      const picture = createPicture(world, chosen.coloring, chosen.box, years, scale)
       frame.replaceChildren(picture.canvas)
       const gif = await makeGif(picture, years, (done) => (progress.value = done), own.signal)
       if (own.signal.aborted) return
@@ -153,7 +157,8 @@ export function createGifDialog(dialog: HTMLDialogElement, world: World, viewOf:
   })
 
   return {
-    async open({ from: first, to: last, coloring, here: isHere }: Start) {
+    async open({ from: first, to: last, coloring, scale: current, here: isHere }: Start) {
+      scale = current
       from.value = formatYear(first)
       to.value = formatYear(last)
       find<HTMLInputElement>(`[value=${coloring}]`).checked = true

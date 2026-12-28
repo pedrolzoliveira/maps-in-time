@@ -4,7 +4,8 @@ import type { Disputes } from './disputes.ts'
 import type { State } from './empires.ts'
 import { RADIANS, ringsOf } from './geometry.ts'
 import type { Color } from './gifencoder.ts'
-import { colorOf, LEVELS, NORTH, SOUTH, strengthOf, TICKS } from './heat.ts'
+import { colorsOf, formatDensity, LEVELS, NORTH, packedColors, type Scale, SOUTH, strengthOf, ticksOf } from './heat.ts'
+import { loadHeat } from './heatpicture.ts'
 import { contains } from './history.ts'
 import type { Coloring } from './map.ts'
 import { PALETTE } from './palette.ts'
@@ -102,7 +103,7 @@ interface Area {
 const overlap = (a: Area, b: Area) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
 
 /** Draws the years of one GIF. The key covers all of the years, so that it stays the same. */
-export function createPicture(world: World, coloring: Coloring, [west, south, east, north]: Box, years: number[]) {
+export function createPicture(world: World, coloring: Coloring, [west, south, east, north]: Box, years: number[], range: Scale) {
   const span = Math.min(360, east - west)
   const [top, bottom] = [mercator(north), mercator(south)]
   /** Pixels per degree at the equator. */
@@ -239,13 +240,16 @@ export function createPicture(world: World, coloring: Coloring, [west, south, ea
       text('People per km²', 20, INK)
       y += size(4)
       if (on) {
-        for (let level = 0; level < LEVELS; level++) {
-          const [from, to] = [level, level + 1].map((edge) => Math.round(x + (long * edge) / LEVELS))
-          on.fillStyle = `rgb(${colorOf(level).join()})`
+        const colors = colorsOf(range)
+        colors.forEach((color, level) => {
+          const [from, to] = [level, level + 1].map((edge) => Math.round(x + (long * edge) / colors.length))
+          on.fillStyle = `rgb(${color.join()})`
           on.fillRect(from, y, to - from, tall)
-        }
+        })
         on.fillStyle = INK
-        for (const density of TICKS) on.fillText(density.toLocaleString('en'), x + strengthOf(density) * long, y + tall + size(13))
+        for (const density of ticksOf(range)) {
+          on.fillText(formatDensity(density), x + ((strengthOf(density) * LEVELS - range.from) / colors.length) * long, y + tall + size(13))
+        }
       }
       y += tall + size(32)
     }
@@ -390,7 +394,7 @@ export function createPicture(world: World, coloring: Coloring, [west, south, ea
     known = used
   }
 
-  const heat = coloring === 'population' ? createHeat(world, width, mapHeight, [west / 360 + 0.5, (mercator(NORTH) - top) / 360, 1 / (360 * scale)]) : undefined
+  const heat = coloring === 'population' ? createHeat(world, range, width, mapHeight, [west / 360 + 0.5, (mercator(NORTH) - top) / 360, 1 / (360 * scale)]) : undefined
 
   return {
     canvas,
@@ -398,7 +402,7 @@ export function createPicture(world: World, coloring: Coloring, [west, south, ea
     colors: [
       SEA, LAND, PAPER, INK,
       ...(coloring === 'borders' ? PALETTE : coloring === 'religions' ? [...GROUPS.map(({ color }) => color), NO_DATA] : []),
-    ].map(toColor).concat(heat ? Array.from({ length: LEVELS }, (_, level) => colorOf(level)) : []),
+    ].map(toColor).concat(heat ? colorsOf(range) : []),
     async draw(year: number) {
       // Fetched first, so that the last picture stays until this one is ready.
       const people = await heat?.(year)
@@ -431,26 +435,17 @@ export function createPicture(world: World, coloring: Coloring, [west, south, ea
  * Draws where people lived in any year, with steady change between the years that have a picture.
  * The view says where the map starts in those pictures, and how far a pixel goes, in parts of the width of the world.
  */
-function createHeat({ heatYears, heatUrl }: World, width: number, height: number, [left, up, step]: [number, number, number]) {
+function createHeat({ heatYears, heatUrl }: World, range: Scale, width: number, height: number, [left, up, step]: [number, number, number]) {
   const [layer, context] = canvasOf(width, height)
   const image = context.createImageData(width, height)
   const pixels = new Uint32Array(image.data.buffer)
-  // The bytes of a color, in the order that this device reads them as one number.
-  const packed = ([red, green, blue]: Color) => new Uint32Array(new Uint8Array([red, green, blue, 255]).buffer)[0]
-  const colors = [0, ...Array.from({ length: LEVELS }, (_, level) => packed(colorOf(level)))]
-  const levels = new Map(colors.map((color, level) => [color, level]))
+  const colors = packedColors(range)
   const loaded = new Map<number, Promise<Float32Array>>()
 
   async function load(year: number): Promise<Float32Array> {
-    const response = await fetch(heatUrl(year))
-    if (!response.ok) throw new Error(`The population of ${year} failed to load: ${response.status}`)
-    const bitmap = await createImageBitmap(await response.blob())
-    const { width: wide, height: high } = bitmap
-    const [, on] = canvasOf(wide, high)
-    on.drawImage(bitmap, 0, 0)
-    bitmap.close()
-    const source = new Uint32Array(on.getImageData(0, 0, wide, high).data.buffer)
-    const levelAt = Uint8Array.from(source, (color) => levels.get(color) ?? 0)
+    const { width: wide, height: high, levels } = await loadHeat(heatUrl(year))
+    // Counted from the first level with a color. Land below it is blank.
+    const levelAt = levels.map((level) => Math.min(colors.length - 1, Math.max(0, level - range.from)))
     const result = new Float32Array(width * height)
     // The pixels of the picture that each pixel of the map covers, at least one.
     const edges = (count: number, start: number, size: number) =>
@@ -496,7 +491,7 @@ function createHeat({ heatYears, heatUrl }: World, width: number, height: number
     const passed = Math.min(1, (year - from) / (to - from))
     const [before, later] = [await levelsOf(from), await levelsOf(to)]
     for (let i = 0; i < pixels.length; i++) {
-      pixels[i] = colors[Math.min(LEVELS, Math.floor(before[i] + (later[i] - before[i]) * passed + 0.5))]
+      pixels[i] = colors[Math.min(colors.length - 1, Math.floor(before[i] + (later[i] - before[i]) * passed + 0.5))]
     }
     context.putImageData(image, 0, 0)
     return layer

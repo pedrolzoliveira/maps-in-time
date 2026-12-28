@@ -52,7 +52,8 @@ The switch at the top right changes what the colors on the map mean. It follows 
 
 * **Borders:** a color for each state
 * **Population:** a heat map of how many people lived in each place, with the borders on top. The card says how many lived in the whole
-  world that year, and what other researchers estimate
+  world that year, and what other researchers estimate. Drag the ends of its color scale to see emptier or busier places. The
+  address keeps the scale in people per km², such as `?show=population&scale=0.01-300`
 * **Religions:** a color for each group of religions. Where a state has several, it is covered in squares. If the shares are
   known, each religion has its share of the squares. Otherwise all have the same number, which says nothing about their size.
   Gray means that there is no data
@@ -131,6 +132,7 @@ The borders change once a year, so the map shows land that changed hands, not th
 
 The **GIF** button makes an animated picture of the map to share. Choose the years, the colors, and either the whole world or the part
 on the screen. A long span skips some years, early ones the most. The population stops in 2023, where its estimates end.
+Its colors use the scale that is set on the map.
 
 The GIF is made in the visitor's own browser and isn't sent anywhere. The site only [counts](#visit-counts) that one was made.
 Each GIF has the credits that the data licenses ask for, and says that it was made with mapsintime.org.

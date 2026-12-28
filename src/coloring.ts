@@ -1,7 +1,7 @@
 import type { Group } from '../data/religions.ts'
 import { WORLD_SOURCE } from '../data/world.ts'
 import { create, externalLink } from './dom.ts'
-import { colorOf, LEVELS, strengthOf, TICKS } from './heat.ts'
+import { colorsOf, densityOf, formatDensity, LEVELS, NARROWEST, type Scale, strengthOf, ticksOf, USUAL_SCALE } from './heat.ts'
 import type { Coloring } from './map.ts'
 import { formatPeople, otherEstimates, VERY_ROUGH_UNTIL } from './population.ts'
 import { GROUPS } from './religions.ts'
@@ -17,14 +17,89 @@ const colorLabel = (label: string, background: string) => {
   return item
 }
 
+/** The colors of the population, with a handle at each end to change how many people they stand for. */
+function createScale(start: Scale, onChange: (scale: Scale) => void, onDone: () => void) {
+  const root = create('div', 'scale')
+  const bar = create('div', 'ramp')
+  const ticks = create('div', 'ramp-ticks')
+  const note = create('p', '')
+  const reset = create('button', 'reset', 'Reset')
+  reset.type = 'button'
+  reset.setAttribute('aria-label', 'Reset the colors')
+  const handle = (label: string) => {
+    const input = create('input', '')
+    input.type = 'range'
+    input.max = String(LEVELS)
+    input.setAttribute('aria-label', label)
+    return input
+  }
+  const [least, most] = [handle('Faintest color, in people per km²'), handle('Strongest color, in people per km²')]
+  for (const density of ticksOf({ from: 0, to: LEVELS })) {
+    const tick = create('span', '', formatDensity(density))
+    tick.style.left = `${strengthOf(density) * 100}%`
+    ticks.append(tick)
+  }
+
+  let scale = start
+  function update() {
+    const { from, to } = scale
+    least.value = String(from)
+    most.value = String(to)
+    const [low, high] = [from, to].map((level) => formatDensity(densityOf(level)))
+    least.setAttribute('aria-valuetext', `${low} people per km²`)
+    most.setAttribute('aria-valuetext', `${high} people per km²`)
+    const colors = colorsOf(scale).map((color) => `rgb(${color.join()})`)
+    const [start, end] = [from, to].map((level) => `${(level / LEVELS) * 100}%`)
+    // Everything above the scale has its strongest color.
+    bar.style.background = `linear-gradient(to right, transparent ${start}, ${colors[0]} ${start}, ${colors
+      .slice(1, -1)
+      .map((color, i) => `${color} ${((from + ((i + 1) * (to - from)) / (colors.length - 1)) / LEVELS) * 100}%`)
+      .join()}, ${colors.at(-1)} ${end})`
+    note.textContent = `Drag the ends to see emptier or busier places. Land with fewer than ${low} people per km² is blank.`
+    reset.hidden = from === USUAL_SCALE.from && to === USUAL_SCALE.to
+  }
+  function change(next: Scale) {
+    scale = next
+    update()
+    onChange(scale)
+  }
+  least.addEventListener('input', () => change({ ...scale, from: Math.min(Number(least.value), scale.to - NARROWEST) }))
+  most.addEventListener('input', () => change({ ...scale, to: Math.max(Number(most.value), scale.from + NARROWEST) }))
+  for (const input of [least, most]) input.addEventListener('change', onDone)
+  reset.addEventListener('click', () => {
+    change(USUAL_SCALE)
+    onDone()
+    // The button is gone now, so the keyboard goes on from the handle.
+    least.focus()
+  })
+  update()
+  const track = create('div', 'track-of-scale')
+  track.append(bar, least, most)
+  const title = create('div', 'title')
+  title.append(create('strong', '', 'People per km²'), reset)
+  root.append(title, track, ticks, note)
+  return root
+}
+
 /** The buttons that change what the colors of the map show, and what the colors mean. */
-export function createColoring(root: HTMLElement, isSmall: boolean, onChange: (coloring: Coloring) => void) {
+export function createColoring(
+  root: HTMLElement,
+  isSmall: boolean,
+  startScale: Scale,
+  onChange: (coloring: Coloring) => void,
+  onScale: (scale: Scale) => void,
+  /** The visitor let go of the scale. */
+  onScaled: () => void,
+) {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-coloring]')]
   const details = root.querySelector('details')!
   const summary = root.querySelector('summary')!
   const legend = root.querySelector<HTMLElement>('.legend')!
   // A phone has no room for both the map and what its colors mean.
   details.open = !isSmall
+  // These stay in place while the year changes, so that a handle can be dragged while the map plays.
+  const [doubt, source] = [create('p', ''), create('p', '')]
+  const key = [doubt, createScale(startScale, onScale, onScaled), create('p', '', 'Click or tap land without a state to count the people around it.'), source]
   for (const button of buttons) button.addEventListener('click', () => onChange(button.dataset.coloring as Coloring))
 
   return {
@@ -42,35 +117,19 @@ export function createColoring(root: HTMLElement, isSmall: boolean, onChange: (c
       total.append(create('strong', '', `${formatPeople(world)} people`), create('span', '', `in the world in ${formatYear(year)}`))
       summary.replaceChildren(total)
       const others = otherEstimates(year)
-      const doubt = create('p', '')
+      doubt.hidden = !others
       if (others) {
         const [lowest, highest] = others.map((people) => formatPeople(people).replace('About ', ''))
-        doubt.append(
+        doubt.replaceChildren(
           ...(isVeryRough ? [create('b', '', 'Very rough estimate.'), ' '] : []),
           `Others say ${lowest === highest ? `about ${lowest}` : `${lowest} to ${highest}`} (`,
           externalLink(WORLD_SOURCE.title, WORLD_SOURCE.url),
           ').',
         )
       }
-      const bar = create('div', 'ramp')
-      bar.style.background = `linear-gradient(to right, ${Array.from({ length: LEVELS }, (_, level) => `rgb(${colorOf(level).join()})`).join()})`
-      const ticks = create('div', 'ramp-ticks')
-      for (const density of TICKS) {
-        const tick = create('span', '', density.toLocaleString('en'))
-        tick.style.left = `${strengthOf(density) * 100}%`
-        ticks.append(tick)
-      }
       const about = pictured === year ? '' : ` The colors show ${formatYear(pictured)}, the closest estimate.`
-      const source = create('p', '', `Estimates from `)
-      source.append(externalLink('HYDE 3.3', 'https://doi.org/10.24416/UU01-94FNH0'), ` (CC BY 4.0).${about}`)
-      legend.replaceChildren(
-        ...(others ? [doubt] : []),
-        create('strong', '', 'People per km²'),
-        bar,
-        ticks,
-        create('p', '', 'Blank land had very few people, not none. Click or tap land without a state to count the people around it.'),
-        source,
-      )
+      source.replaceChildren('Estimates from ', externalLink('HYDE 3.3', 'https://doi.org/10.24416/UU01-94FNH0'), ` (CC BY 4.0).${about}`)
+      if (doubt.parentElement !== legend) legend.replaceChildren(...key)
     },
     /** What the colors mean when they show religions. Only those on the map are listed. */
     religions(shown: Set<Group>, hasSeveral: boolean) {

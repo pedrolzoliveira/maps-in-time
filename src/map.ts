@@ -101,7 +101,7 @@ export interface WorldMap {
   /** Changes what the colors show. Under the pointer, a note about a territory follows its name. */
   colorBy(coloring: Coloring, noteOf?: (index: number) => string | undefined): void
   /** Shows a picture of where people lived. */
-  heat(url: string): void
+  heat(picture: ImageData): void
   /** Colors the states by their religions, in rows of squares. A single square fills the state. */
   religions(squaresOf: (index: number) => string[][]): void
   /** Moves the map to show a box. */
@@ -463,7 +463,6 @@ export async function createMap(
   }
 
   let shown: Snapshot['borders'] = EMPTY
-  let picture: string | undefined
 
   return {
     ground,
@@ -530,13 +529,12 @@ export async function createMap(
       show(['beliefs', 'mixed-beliefs'], next === 'religions')
       paint()
     },
-    heat(url) {
-      if (url === picture) return
-      picture = url
-      const known = map.getSource('heat') as maplibregl.ImageSource | undefined
-      if (known) return void known.updateImage({ url })
-      map.addSource('heat', { type: 'image', url, coordinates: [[-180, NORTH], [180, NORTH], [180, SOUTH], [-180, SOUTH]] })
-      map.addLayer({ id: 'heat', type: 'raster', source: 'heat', paint: { 'raster-fade-duration': 0 } }, 'territories')
+    heat(image) {
+      if (!map.getSource('heat')) {
+        map.addSource('heat', { type: 'image', coordinates: [[-180, NORTH], [180, NORTH], [180, SOUTH], [-180, SOUTH]] })
+        map.addLayer({ id: 'heat', type: 'raster', source: 'heat', paint: { 'raster-fade-duration': 0 } }, 'territories')
+      }
+      ;(map.getSource('heat') as maplibregl.ImageSource).updateImage({ image })
     },
     religions(squaresOf) {
       source('beliefs').setData({
