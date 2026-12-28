@@ -33,6 +33,7 @@
   "dependencies": {
     "@fontsource/alegreya": "^6.0.1",
     "@fontsource/alegreya-sans": "^6.0.1",
+    "gifenc": "^1.0.3",
     "maplibre-gl": "^6.23.1",
     "polylabel": "^2.1.0",
     "topojson-client": "^3.1.0",

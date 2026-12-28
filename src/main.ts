@@ -1,6 +1,7 @@
 import '@fontsource/alegreya-sans/500.css'
 import '@fontsource/alegreya-sans/700.css'
 import '@fontsource/alegreya/500.css'
+import '@fontsource/alegreya/700.css'
 import './style.css'
 import { SATELLITES } from '../data/control.ts'
 import type { Group } from '../data/religions.ts'
@@ -17,6 +18,7 @@ import { boxOf, claimedLands, disputedLands, occupiedLands, placeIn } from './la
 import { createLineages, type Lineage } from './lineage.ts'
 import { createColoring, isColoring } from './coloring.ts'
 import { countAround, REACHES, unpack } from './around.ts'
+import { createGifDialog } from './gifdialog.ts'
 import { closestYear } from './heat.ts'
 import { type Coloring, createMap } from './map.ts'
 import { createPanel } from './panel.ts'
@@ -80,7 +82,7 @@ async function start() {
   const occupied = groupOccupied(outlines, data.objects.territories.geometries.map(({ properties }) => properties))
   map.occupy(occupied)
   const topology = groupEmpires(data)
-  const { at, historyAt, historyOf, locate, geometryOf, merged, boxAround, landsOf, partsOf } = atlas(topology)
+  const { at, historyAt, historyOf, locate, geometryOf, merged, boxAround, landsOf, partsOf, boxOf: boxOfShape } = atlas(topology)
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
   const lineageOf = createLineages(territories, geometryOf, boxAround, (index) => locate(index).place, occupied.features)
   const entries = toEntries(territories)
@@ -257,11 +259,11 @@ async function start() {
     updateColors()
   }
 
+  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/heat/${year}.png`
   /** Redraws the colors that change with the year, besides those of the borders. */
   function updateColors() {
     if (coloring === 'population') {
       const year = closestYear(heatYears, shownYear)
-      const pictureOf = (other: number) => `${import.meta.env.BASE_URL}data/heat/${other}.png`
       map.heat(new URL(pictureOf(year), location.href).href)
       // The next picture is ready by the time that playing gets there.
       const following = heatYears[heatYears.indexOf(year) + 1]
@@ -539,6 +541,22 @@ async function start() {
       map.goTo(boxOf(land))
     },
   )
+
+  const gif = createGifDialog(
+    element<HTMLDialogElement>('gif-dialog'),
+    {
+      ground: map.ground, territories, boxOf: boxOfShape, at, occupied, disputes, heatYears,
+      heatUrl: pictureOf,
+      beliefsOf: (index, year) => groupsOf(religionsIn(religions, territories[index], year)),
+      peopleIn: (year) => countWorld(population, year),
+    },
+    map.view,
+  )
+  element('gif').addEventListener('click', () => {
+    stop()
+    // A war is best seen up close, in its own years.
+    gif.open({ from: war ? axis[0] : START_YEAR, to: war ? axis.at(-1)! : LAST_YEAR, coloring, here: Boolean(war) })
+  })
 
   /** Stays in the chosen year if the state existed then, and otherwise goes to its first year. */
   function goToEntry({ name, territories: indices }: Entry) {

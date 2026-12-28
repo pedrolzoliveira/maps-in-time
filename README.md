@@ -127,6 +127,17 @@ The borders change once a year, so the map shows land that changed hands, not th
 
 ---
 
+## GIFs
+
+The **GIF** button makes an animated picture of the map to share. Choose the years, the colors, and either the whole world or the part
+on the screen. A long span skips some years, early ones the most. The population stops in 2023, where its estimates end, and has
+stronger colors than on the site, so that recent growth shows.
+
+The GIF is made in the visitor's own browser and isn't sent anywhere. It has the credits that the data licenses ask for, and says that
+it was made with mapsintime.org.
+
+---
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org/) 22.18 or newer and [Git](https://git-scm.com/).

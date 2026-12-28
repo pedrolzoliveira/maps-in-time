@@ -31,6 +31,7 @@
         enterkeyhint="go"
       />
       <button type="button" id="wars" aria-pressed="false">Wars</button>
+      <button type="button" id="gif" aria-haspopup="dialog" title="Make a GIF of the map">GIF</button>
       <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
       <p role="status"></p>
     </search>
@@ -66,6 +67,35 @@
       <a class="visits" href="https://github.com/pedrolzoliveira/maps-in-time#visit-counts" target="_blank" rel="noreferrer">We count visits, anonymously</a>
     </div>
     <section id="panel" aria-label="History of the selected place" hidden></section>
+    <dialog id="gif-dialog" aria-labelledby="gif-title">
+      <form>
+        <h2 id="gif-title">Make a GIF of the map</h2>
+        <button type="button" class="close" aria-label="Close">×</button>
+        <div class="picture"></div>
+        <fieldset>
+          <div class="years">
+            <label>From <input name="from" autocomplete="off" spellcheck="false" /></label>
+            <label>to <input name="to" autocomplete="off" spellcheck="false" /></label>
+          </div>
+          <div class="choices" role="radiogroup" aria-label="What the map shows">
+            <label><input type="radio" name="coloring" value="borders" />Borders</label>
+            <label><input type="radio" name="coloring" value="population" />Population</label>
+            <label><input type="radio" name="coloring" value="religions" />Religions</label>
+          </div>
+          <div class="choices" role="radiogroup" aria-label="Part of the world">
+            <label><input type="radio" name="area" value="world" />Whole world</label>
+            <label><input type="radio" name="area" value="here" />What the map shows now</label>
+          </div>
+        </fieldset>
+        <p class="about" role="status"></p>
+        <progress aria-label="Pictures drawn" hidden></progress>
+        <div class="actions">
+          <button class="make">Make the GIF</button>
+          <a class="download" hidden></a>
+          <button type="button" class="again" hidden>Make another</button>
+        </div>
+      </form>
+    </dialog>
     <p id="status" role="status">Loading borders…</p>
     <form id="timeline" aria-label="Timeline" hidden>
       <div class="controls">
