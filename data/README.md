@@ -171,7 +171,7 @@ To make only one of them, add its name: `npm run data:population -- stadester`, 
 10 years after 1700. The site loads only the picture closest to the chosen year. It has to be made again only when a source or
 `LEAST`, `MOST` or `LEVELS` in `src/heat.ts` change, and then the number after `levels=` in `src/main.ts` has to change too.
 
-The pictures are gray. Each pixel is as bright as its level, from 0.003 to 3,000 people per km² in 60 steps, and the site gives the levels
+The pictures are gray. Each pixel is as bright as its level, from 0.003 to 30,000 people per km² in 70 steps, and the site gives the levels
 their colors, so that visitors can change the scale. HYDE has land with fewer people than that too, which stays blank.
 
 It also writes `people/`, the same people in cells of half a degree, to count those around a place. Each cell is one byte, where every step is

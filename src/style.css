@@ -194,6 +194,8 @@ body {
 #coloring ul { margin: 0.4rem 0 0; padding: 0; list-style: none; }
 #coloring li { display: flex; align-items: center; gap: 0.5rem; padding: 0.1rem 0; }
 #coloring .swatch { width: 1.25rem; height: 0.9rem; }
+#coloring .states { display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; cursor: pointer; }
+#coloring .states input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
 #coloring strong { display: block; margin-top: 0.4rem; }
 #coloring .sources [role='group'] { margin-top: 0.3rem; padding: 0; gap: 0.25rem; }
 #coloring .sources button { flex: 1; padding: 0 0.4rem; border: 1px solid var(--line); }

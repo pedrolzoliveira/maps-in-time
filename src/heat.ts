@@ -2,10 +2,10 @@
 export const [NORTH, SOUTH] = [78, -57]
 
 /** People per km², from the emptiest land in the pictures to the most crowded. Each step up multiplies, because cities are thousands of times denser. */
-export const [LEAST, MOST] = [0.003, 3000]
+export const [LEAST, MOST] = [0.003, 30000]
 
 /** The pictures only hold levels, and get their colors here. */
-export const LEVELS = 60
+export const LEVELS = 70
 
 /** Where a density is between the least and the most, from 0 to 1. Below 0 it is not in the pictures. */
 export const strengthOf = (density: number) => Math.log(density / LEAST) / Math.log(MOST / LEAST)
@@ -18,14 +18,18 @@ export interface Scale {
   from: number
   to: number
 }
-export const USUAL_SCALE: Scale = { from: 20, to: LEVELS }
+/** From 0.3 to about 19,000 people per km². Hardly any place is more crowded than that. */
+export const USUAL_SCALE: Scale = { from: 20, to: 68 }
 /** The colors cover at least a tenfold difference. */
 export const NARROWEST = 10
 
-/** Where people per km² start and end being told apart, and their colors. These change fastest where most people live, so that the growth since 1800 shows. */
+/**
+ * People per km² and their colors, which get steadily darker, so that they can be told apart without seeing red or green.
+ * From red on they turn to blue, so that cities stand out from the crowded land around them.
+ */
 const RAMP: [density: number, color: [number, number, number]][] = [
-  [0.3, [252, 236, 184]], [4, [248, 200, 104]], [20, [238, 138, 60]], [70, [212, 62, 48]],
-  [200, [160, 24, 92]], [600, [88, 26, 124]], [3000, [22, 10, 54]],
+  [0.3, [253, 240, 192]], [4, [251, 212, 120]], [20, [246, 165, 72]], [70, [232, 106, 53]],
+  [200, [210, 60, 64]], [600, [173, 51, 128]], [2500, [65, 37, 143]], [19000, [10, 7, 38]],
 ]
 const FAINTEST = RAMP[0][0]
 const STOPS = RAMP.map(([density, color]) => [Math.log(density / FAINTEST) / Math.log(RAMP.at(-1)![0] / FAINTEST), color] as const)
@@ -52,7 +56,7 @@ export function ticksOf({ from, to }: Scale): number[] {
   const steps = to - from > 25 ? [1] : [1, 3]
   // A little room, because levels are not exact numbers.
   const [least, most] = [densityOf(from) * 0.99, densityOf(to) * 1.01]
-  return [-3, -2, -1, 0, 1, 2, 3]
+  return [-3, -2, -1, 0, 1, 2, 3, 4]
     .flatMap((power) => steps.map((step) => Number((step * 10 ** power).toPrecision(1))))
     .filter((density) => density >= least && density <= most)
 }
