@@ -195,6 +195,7 @@ async function start() {
       ...(coloring === 'borders' ? [] : [`show=${coloring}`]),
       ...(source.id === 'hyde' ? [] : [`estimates=${source.id}`]),
       ...(coloring === 'population' && !isUsual(scale) ? [`scale=${formatScale(scale)}`] : []),
+      ...(coloring === 'population' && !hasStates ? ['borders=off'] : []),
     ]
     const place = encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))
     history.replaceState(null, '', `${location.pathname}${options.length ? `?${options.join('&')}` : ''}#${place}`)
@@ -265,6 +266,9 @@ async function start() {
   const isUsual = ({ from, to }: Scale) => from === USUAL_SCALE.from && to === USUAL_SCALE.to
   /** The range of people per km² that the colors of the population cover. */
   let scale = parseScale(new URLSearchParams(location.search).get('scale') ?? '') ?? USUAL_SCALE
+  /** Whether the population has the borders and names of the states on top. */
+  let hasStates = new URLSearchParams(location.search).get('borders') !== 'off'
+  map.showStates(hasStates)
   const switcher = createColoring(
     element('coloring'),
     PHONE.matches,
@@ -280,6 +284,12 @@ async function start() {
     },
     () => saveAddress(),
     chooseSource,
+    hasStates,
+    (visible) => {
+      hasStates = visible
+      map.showStates(visible)
+      saveAddress()
+    },
   )
   switcher.source(source.id)
 
@@ -320,7 +330,7 @@ async function start() {
   }
 
   // The number changes with the pictures, so that a browser doesn't use those that it kept from before.
-  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/${source.folder}heat/${year}.png?levels=1`
+  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/${source.folder}heat/${year}.png?levels=2`
   const heatPictures = new Map<string, Promise<HeatPicture>>()
   /** Loads a picture of where people lived in a year, and keeps the last few. */
   function heatOf(url: string) {

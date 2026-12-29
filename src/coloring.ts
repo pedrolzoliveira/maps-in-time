@@ -36,7 +36,8 @@ function createScale(start: Scale, onChange: (scale: Scale) => void, onDone: () 
   }
   const [least, most] = [handle('Faintest color, in people per km²'), handle('Strongest color, in people per km²')]
   for (const density of ticksOf({ from: 0, to: LEVELS })) {
-    const tick = create('span', '', formatDensity(density))
+    // Short, because there is little room: 1K, 10K.
+    const tick = create('span', '', density.toLocaleString('en', { notation: 'compact' }))
     tick.style.left = `${strengthOf(density) * 100}%`
     ticks.append(tick)
   }
@@ -82,6 +83,17 @@ function createScale(start: Scale, onChange: (scale: Scale) => void, onDone: () 
   return root
 }
 
+/** The box that shows or hides the borders and names of the states. */
+function createStatesBox(checked: boolean, onChange: (visible: boolean) => void) {
+  const label = create('label', 'states')
+  const box = create('input', '')
+  box.type = 'checkbox'
+  box.checked = checked
+  box.addEventListener('change', () => onChange(box.checked))
+  label.append(box, 'Borders and names')
+  return label
+}
+
 /** The buttons that choose where the population estimates come from. */
 function createSources(onChange: (id: SourceId) => void) {
   const root = create('div', 'sources')
@@ -118,6 +130,8 @@ export function createColoring(
   /** The visitor let go of the scale. */
   onScaled: () => void,
   onSource: (id: SourceId) => void,
+  hasStates: boolean,
+  onStates: (visible: boolean) => void,
 ) {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-coloring]')]
   const details = root.querySelector('details')!
@@ -129,7 +143,7 @@ export function createColoring(
   const [doubt, source] = [create('p', ''), create('p', '')]
   const sources = createSources(onSource)
   let shown: SourceId = 'hyde'
-  const key = [doubt, sources.root, createScale(startScale, onScale, onScaled), create('p', '', 'Click or tap land without a state to count the people around it.'), source]
+  const key = [doubt, createStatesBox(hasStates, onStates), sources.root, createScale(startScale, onScale, onScaled), create('p', '', 'Click or tap land without a state to count the people around it.'), source]
   for (const button of buttons) button.addEventListener('click', () => onChange(button.dataset.coloring as Coloring))
 
   return {

@@ -100,6 +100,8 @@ export interface WorldMap {
   events(list?: WarEvent[]): void
   /** Changes what the colors show. Under the pointer, a note about a territory follows its name. */
   colorBy(coloring: Coloring, noteOf?: (index: number) => string | undefined): void
+  /** Shows or hides the borders and names of the states over the population. */
+  showStates(visible: boolean): void
   /** Shows a picture of where people lived. */
   heat(picture: ImageData): void
   /** Colors the states by their religions, in rows of squares. A single square fills the state. */
@@ -436,6 +438,7 @@ export async function createMap(
     ['in', ['get', property], ['literal', names]]
 
   let coloring: Coloring = 'borders'
+  let hasStates = true
   let faded: { names?: string[]; fills: number; labels: number; claimants: string[] } = { fills: 1, labels: 1, claimants: [] }
 
   /** Fades every state that is not in the list, or none without a list. */
@@ -463,6 +466,12 @@ export async function createMap(
   }
 
   let shown: Snapshot['borders'] = EMPTY
+
+  function show(layers: string[], when: boolean) {
+    for (const layer of layers) if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', when ? 'visible' : 'none')
+  }
+  /** Only the population makes sense without the states. A selected state keeps its outline. */
+  const updateStates = () => show(['borders', 'names'], hasStates || coloring !== 'population')
 
   return {
     ground,
@@ -521,13 +530,15 @@ export async function createMap(
     colorBy(next, noteOf) {
       coloring = next
       noteAbout = noteOf
-      const show = (layers: string[], when: boolean) => {
-        for (const layer of layers) if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', when ? 'visible' : 'none')
-      }
       show(LAND_MARKS, next === 'borders')
       show(['heat'], next === 'population')
       show(['beliefs', 'mixed-beliefs'], next === 'religions')
+      updateStates()
       paint()
+    },
+    showStates(visible) {
+      hasStates = visible
+      updateStates()
     },
     heat(image) {
       if (!map.getSource('heat')) {

@@ -53,7 +53,8 @@ The switch at the top right changes what the colors on the map mean. It follows 
 * **Borders:** a color for each state
 * **Population:** a heat map of how many people lived in each place, with the borders on top. The card says how many lived in the whole
   world that year, and what other researchers estimate. Drag the ends of its color scale to see emptier or busier places. The
-  address keeps the scale in people per km², such as `?show=population&scale=0.01-300`
+  address keeps the scale in people per km², such as `?show=population&scale=0.01-300`. A box hides the borders and names, which
+  `?show=population&borders=off` does too
 * **Religions:** a color for each group of religions. Where a state has several, it is covered in squares. If the shares are
   known, each religion has its share of the squares. Otherwise all have the same number, which says nothing about their size.
   Gray means that there is no data
