@@ -58,8 +58,8 @@ The switch at the top right changes what the colors on the map mean. It follows 
   known, each religion has its share of the squares. Otherwise all have the same number, which says nothing about their size.
   Gray means that there is no data
 
-Population has two sources, and the card switches between them. The map starts with HYDE. Stadestér is a second opinion that is newer,
-partly built on HYDE, and less checked. They differ most before 1600, and `?estimates=stadester` in the address opens the site with it.
+Population has two sources, and the card switches between them. The map starts with HYDE. The other one, Stadestér,
+combines the populations of cities with estimates from HYDE and others. They differ most before 1600, and `?estimates=stadester` in the address opens the site with it.
 The numbers in the panel and the GIFs follow the choice.
 
 Clicking land without a state counts the people around it, within 100 to 1,000 km. In the population view, so does a right click or a long press
