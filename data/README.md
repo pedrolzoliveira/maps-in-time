@@ -144,8 +144,7 @@ The site must credit it.
 Visitors can switch to [Stadestér 1.0.1](https://zenodo.org/records/17180328) by Vis Tacitus and Aust Kätzchen, a second set of estimates on a grid of
 the same size, under the MIT License. Its files are in `public/data/stadester/`, with the license, and are made in the same way.
 
-- It isn't independent. Its description says that it is based on HYDE, McEvedy and Jones, and others, with outliers replaced. We know of no
-  outside review, and the authors use pen names.
+- Its description says that it is based on HYDE, McEvedy and Jones, and others, with outliers replaced.
 - We use the same years as for HYDE until 1950, then every 10 years, and 2025. It also has every year since 1950, but its round decades
   don't line up with the years between them: the world loses 180 million people from 1950 to 1951.
 - Some round years stand out before that too. The world has 947 million people in 1750 and 905 million in 1760.

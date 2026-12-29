@@ -8,7 +8,7 @@ export interface Source {
   name: string
   url: string
   license: string
-  /** What to know before comparing it with the other one. */
+  /** Who made it and how, in the same plain words for each. */
   about: string
   /** Where its files are, in the folder of the data. */
   folder: string
@@ -19,14 +19,14 @@ export const ESTIMATES: Record<SourceId, Source> = {
     name: 'HYDE 3.3',
     url: 'https://doi.org/10.24416/UU01-94FNH0',
     license: 'CC BY 4.0',
-    about: 'Made at Utrecht University and widely used in research.',
+    about: 'By Kees Klein Goldewijk and others at Utrecht University. Combines historical population estimates with a model of where people lived.',
     folder: '',
   },
   stadester: {
     name: 'Stadestér 1.0',
     url: 'https://zenodo.org/records/17180328',
     license: 'MIT',
-    about: 'A newer second opinion, partly built on HYDE and less checked. It has more people in the Americas in 1500, but Europe grows during the Black Death.',
+    about: 'By Vis Tacitus and Aust Kätzchen. Combines the populations of cities with estimates from HYDE and others.',
     folder: 'stadester/',
   },
 }
