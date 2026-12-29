@@ -58,6 +58,10 @@ The switch at the top right changes what the colors on the map mean. It follows 
   known, each religion has its share of the squares. Otherwise all have the same number, which says nothing about their size.
   Gray means that there is no data
 
+Population has two sources, and the card switches between them. The map starts with HYDE. Stadestér is a second opinion that is newer,
+partly built on HYDE, and less checked. They differ most before 1600, and `?estimates=stadester` in the address opens the site with it.
+The numbers in the panel and the GIFs follow the choice.
+
 Clicking land without a state counts the people around it, within 100 to 1,000 km. In the population view, so does a right click or a long press
 on any land.
 
@@ -131,7 +135,7 @@ The borders change once a year, so the map shows land that changed hands, not th
 ## GIFs
 
 The **GIF** button makes an animated picture of the map to share. Choose the years, the colors, and either the whole world or the part
-on the screen. A long span skips some years, early ones the most. The population stops in 2023, where its estimates end.
+on the screen. A long span skips some years, early ones the most. The population stops where its estimates end: 2023 in HYDE and 2025 in Stadestér.
 Its colors use the scale that is set on the map.
 
 The GIF is made in the visitor's own browser and isn't sent anywhere. The site only [counts](#visit-counts) that one was made.
@@ -201,7 +205,8 @@ added by hand from the sources that the map links to. 2026 goes up to 27 Decembe
 See [data/README.md](data/README.md) for the changes, the known limits, and how to rebuild the file.
 
 Population is counted from [HYDE 3.3](https://doi.org/10.24416/UU01-94FNH0) by Kees Klein Goldewijk and others, Utrecht University, licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Religions come from
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and also from [Stadestér 1.0](https://zenodo.org/records/17180328) by Vis Tacitus and
+Aust Kätzchen, under the [MIT License](public/data/stadester/LICENSE.txt). Religions come from
 [Wikipedia](https://en.wikipedia.org), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and [Wikidata](https://www.wikidata.org), which is in the public domain.
 
 The previews in the panel, and what a war's page says about each year, are loaded from Wikipedia in the visitor's browser. Their text is under

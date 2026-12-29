@@ -1,4 +1,4 @@
-import type { Satellite, Source } from '../data/control.ts'
+import type { Satellite, Source as Link } from '../data/control.ts'
 import type { Basis, Dispute } from '../data/disputes.ts'
 import { EMPIRES } from '../data/empires.ts'
 import type { ClaimShape } from '../scripts/data/claims.ts'
@@ -6,6 +6,7 @@ import type { OccupationShape } from '../scripts/data/control.ts'
 import { listNames } from './claims.ts'
 import { statusOf, withArticle } from './control.ts'
 import { create, externalLink } from './dom.ts'
+import type { Source } from './estimates.ts'
 import type { Period } from './history.ts'
 import { createLineageView, formatShare } from './lineageview.ts'
 import { REACHES } from './around.ts'
@@ -19,10 +20,11 @@ import { wikipediaUrl } from './wikipedia.ts'
 
 const withoutParentheses = (name: string) => name.replace(/^\(|\)$/g, '')
 
-const HYDE = 'https://doi.org/10.24416/UU01-94FNH0'
+/** Names the source of a number of people. */
+const creditOf = ({ name, url, license }: Source) => [externalLink(name, url), ` (${license}). `]
 
 /** Facts about a place that the borders alone don't show, with where they come from. */
-function noteBox(title: string, facts: [term: string, text: string][], note: string | undefined, sources: Source[]) {
+function noteBox(title: string, facts: [term: string, text: string][], note: string | undefined, sources: Link[]) {
   const box = create('div', 'note')
   box.append(create('strong', '', title))
   if (facts.length) {
@@ -35,7 +37,7 @@ function noteBox(title: string, facts: [term: string, text: string][], note: str
   return box
 }
 
-function linksTo(label: string, sources: Source[]) {
+function linksTo(label: string, sources: Link[]) {
   const links = create('p', '', `${label}: `)
   sources.forEach(({ title, url }, i) => links.append(i ? ', ' : '', externalLink(title, url)))
   return links
@@ -142,19 +144,21 @@ export interface StateView {
 
 /** What is known about the people of a state in one year. */
 export interface People {
+  /** Where the count comes from. */
+  source: Source
   count?: Count
   beliefs?: Beliefs
 }
 
 /** How many people lived there and what they believed in, with where that comes from. Nothing where neither is known. */
-function describePeople({ count, beliefs }: People, year: number): HTMLElement[] {
+function describePeople({ source: estimates, count, beliefs }: People, year: number): HTMLElement[] {
   if (!count && !beliefs) return []
   const facts = create('dl', 'people')
   const source = create('p', 'tip')
   if (count) {
     const share = count.share >= 0.01 ? `, ${formatShare(count.share)} of the world` : ''
     facts.append(create('dt', '', 'Population'), create('dd', '', `${formatPeople(count.people)}${share}`))
-    source.append(`Rough estimate${count.year === year ? '' : ` for ${formatYear(count.year)}`} from `, externalLink('HYDE 3.3', HYDE), ' (CC BY 4.0). ')
+    source.append(`Rough estimate${count.year === year ? '' : ` for ${formatYear(count.year)}`} from `, ...creditOf(estimates))
   }
   if (beliefs) {
     const { items, page, wikidata } = beliefs
@@ -170,6 +174,7 @@ function describePeople({ count, beliefs }: People, year: number): HTMLElement[]
 export interface Around {
   /** In km. */
   reach: number
+  source: Source
   /** How many there are, once that is known. */
   people?: number
   failed?: boolean
@@ -190,8 +195,7 @@ function createCounter(onReach: (reach: number) => void) {
     return button
   })
   choices.append(...buttons)
-  const source = create('p', 'tip', 'Rough estimate from ')
-  source.append(externalLink('HYDE 3.3', HYDE), ' (CC BY 4.0).')
+  const source = create('p', 'tip')
   root.append(create('strong', '', 'People around this place'), result, choices, source)
   root.hidden = true
   return {
@@ -200,6 +204,7 @@ function createCounter(onReach: (reach: number) => void) {
       root.hidden = !around
       if (!around) return
       const { reach, people, failed } = around
+      source.replaceChildren('Rough estimate from ', ...creditOf(around.source))
       REACHES.forEach((other, i) => buttons[i].setAttribute('aria-pressed', String(other === reach)))
       result.replaceChildren(
         failed ? 'The count could not load. Check your connection.' : people === undefined ? 'Counting…' : create('b', '', formatPeople(people)),

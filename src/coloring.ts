@@ -1,6 +1,7 @@
 import type { Group } from '../data/religions.ts'
 import { WORLD_SOURCE } from '../data/world.ts'
 import { create, externalLink } from './dom.ts'
+import { ESTIMATES, type SourceId, SOURCES } from './estimates.ts'
 import { colorsOf, densityOf, formatDensity, LEVELS, NARROWEST, type Scale, strengthOf, ticksOf, USUAL_SCALE } from './heat.ts'
 import type { Coloring } from './map.ts'
 import { formatPeople, otherEstimates, VERY_ROUGH_UNTIL } from './population.ts'
@@ -81,6 +82,32 @@ function createScale(start: Scale, onChange: (scale: Scale) => void, onDone: () 
   return root
 }
 
+/** The buttons that choose where the population estimates come from. */
+function createSources(onChange: (id: SourceId) => void) {
+  const root = create('div', 'sources')
+  const choices = create('div', '')
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-label', 'Where the estimates come from')
+  const buttons = SOURCES.map((id) => {
+    const button = create('button', '', ESTIMATES[id].name)
+    button.type = 'button'
+    button.addEventListener('click', () => onChange(id))
+    return button
+  })
+  choices.append(...buttons)
+  const about = create('p', '')
+  about.setAttribute('role', 'status')
+  root.append(create('strong', '', 'Estimates'), choices, about)
+  return {
+    root,
+    choose(id: SourceId) {
+      SOURCES.forEach((other, i) => buttons[i].setAttribute('aria-pressed', String(other === id)))
+      about.textContent = ESTIMATES[id].about
+    },
+    failed: (id: SourceId) => (about.textContent = `${ESTIMATES[id].name} could not load. Check your connection and try again.`),
+  }
+}
+
 /** The buttons that change what the colors of the map show, and what the colors mean. */
 export function createColoring(
   root: HTMLElement,
@@ -90,6 +117,7 @@ export function createColoring(
   onScale: (scale: Scale) => void,
   /** The visitor let go of the scale. */
   onScaled: () => void,
+  onSource: (id: SourceId) => void,
 ) {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-coloring]')]
   const details = root.querySelector('details')!
@@ -99,10 +127,19 @@ export function createColoring(
   details.open = !isSmall
   // These stay in place while the year changes, so that a handle can be dragged while the map plays.
   const [doubt, source] = [create('p', ''), create('p', '')]
-  const key = [doubt, createScale(startScale, onScale, onScaled), create('p', '', 'Click or tap land without a state to count the people around it.'), source]
+  const sources = createSources(onSource)
+  let shown: SourceId = 'hyde'
+  const key = [doubt, sources.root, createScale(startScale, onScale, onScaled), create('p', '', 'Click or tap land without a state to count the people around it.'), source]
   for (const button of buttons) button.addEventListener('click', () => onChange(button.dataset.coloring as Coloring))
 
   return {
+    /** Shows where the estimates come from. */
+    source(id: SourceId) {
+      shown = id
+      sources.choose(id)
+    },
+    /** Says that estimates could not load. */
+    failed: sources.failed,
     choose(coloring: Coloring) {
       for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.coloring === coloring))
       details.hidden = coloring === 'borders'
@@ -128,7 +165,8 @@ export function createColoring(
         )
       }
       const about = pictured === year ? '' : ` The colors show ${formatYear(pictured)}, the closest estimate.`
-      source.replaceChildren('Estimates from ', externalLink('HYDE 3.3', 'https://doi.org/10.24416/UU01-94FNH0'), ` (CC BY 4.0).${about}`)
+      const { name, url, license } = ESTIMATES[shown]
+      source.replaceChildren('Estimates from ', externalLink(name, url), ` (${license}).${about}`)
       if (doubt.parentElement !== legend) legend.replaceChildren(...key)
     },
     /** What the colors mean when they show religions. Only those on the map are listed. */

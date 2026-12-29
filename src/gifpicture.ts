@@ -2,6 +2,7 @@ import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import type { Occupied } from './control.ts'
 import type { Disputes } from './disputes.ts'
 import type { State } from './empires.ts'
+import type { Estimates } from './estimates.ts'
 import { RADIANS, ringsOf } from './geometry.ts'
 import type { Color } from './gifencoder.ts'
 import { colorsOf, formatDensity, LEVELS, NORTH, packedColors, type Scale, SOUTH, strengthOf, ticksOf } from './heat.ts'
@@ -26,8 +27,9 @@ export interface World {
   disputes: Disputes
   /** The groups of religions of a territory. */
   beliefsOf(index: number, year: number): Part[]
-  /** The years that have a picture of where people lived, and where that picture is. */
-  heatYears: number[]
+  /** Where the population comes from. */
+  source: Estimates
+  /** The picture of where people lived in one of the years that has one. */
   heatUrl(year: number): string
   /** How many people lived in the world. */
   peopleIn(year: number): number
@@ -49,11 +51,11 @@ const [MADE_WITH, SITE] = ['Made with', 'mapsintime.org']
 
 const BORDER_CREDIT = 'Approximate borders from Cliopatria, CC BY 4.0, simplified.'
 const LAND_CREDIT = 'Land from Natural Earth.'
-const CREDITS: Record<Coloring, string> = {
+const creditsOf = (coloring: Coloring, { name, license }: Estimates) => ({
   borders: `${BORDER_CREDIT} ${LAND_CREDIT}`,
-  population: `Population estimates from HYDE 3.3, CC BY 4.0. ${LAND_CREDIT}`,
+  population: `Population estimates from ${name}, ${license}. ${LAND_CREDIT}`,
   religions: `Religions from Wikipedia, CC BY-SA 4.0, and Wikidata. ${BORDER_CREDIT} ${LAND_CREDIT}`,
-}
+})[coloring]
 const HEAT_NOTE = 'Estimated every 1,000 years until 1 CE, every 100 until 1700, then every 10. Steady change in between.'
 
 const toColor = (hex: string): Color => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as Color
@@ -285,7 +287,7 @@ export function createPicture(world: World, coloring: Coloring, [west, south, ea
       y += size(4)
     }
 
-    text(CREDITS[coloring], 22, INK)
+    text(creditsOf(coloring, world.source), 22, INK)
     if (coloring === 'population') text(HEAT_NOTE, 17, FAINT)
     return Math.ceil(y + size(12))
   }
@@ -435,7 +437,7 @@ export function createPicture(world: World, coloring: Coloring, [west, south, ea
  * Draws where people lived in any year, with steady change between the years that have a picture.
  * The view says where the map starts in those pictures, and how far a pixel goes, in parts of the width of the world.
  */
-function createHeat({ heatYears, heatUrl }: World, range: Scale, width: number, height: number, [left, up, step]: [number, number, number]) {
+function createHeat({ source: { heatYears }, heatUrl }: World, range: Scale, width: number, height: number, [left, up, step]: [number, number, number]) {
   const [layer, context] = canvasOf(width, height)
   const image = context.createImageData(width, height)
   const pixels = new Uint32Array(image.data.buffer)

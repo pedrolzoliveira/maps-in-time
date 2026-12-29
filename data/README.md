@@ -139,28 +139,50 @@ The site must credit it.
 - For 2023 the large countries come out within a few percent of published numbers. Very small ones can be far off, such as Monaco and Gaza, and
   the smallest islands have none.
 
-To make it again, after every `npm run data:prepare` that changes the territories:
+### Stadestér
+
+Visitors can switch to [Stadestér 1.0.1](https://zenodo.org/records/17180328) by Vis Tacitus and Aust Kätzchen, a second set of estimates on a grid of
+the same size, under the MIT License. Its files are in `public/data/stadester/`, with the license, and are made in the same way.
+
+- It isn't independent. Its description says that it is based on HYDE, McEvedy and Jones, and others, with outliers replaced. We know of no
+  outside review, and the authors use pen names.
+- We use the same years as for HYDE until 1950, then every 10 years, and 2025. It also has every year since 1950, but its round decades
+  don't line up with the years between them: the world loses 180 million people from 1950 to 1951.
+- Some round years stand out before that too. The world has 947 million people in 1750 and 905 million in 1760.
+- It has more people north of Mexico in 1500, about 5 million instead of 2. But Europe grows from about 45 million in 1300 to 64 million in 1400,
+  across the Black Death, where HYDE falls from 79 to 57 million. The area around Cahokia still has about 18,000 people in 1500, long after the city was left.
+- From 1975 on, far more of the land has nobody at all, because its method seems to change there.
+- Its description says that the numbers in its pictures have their lowest byte first, but the highest one comes first.
+- Small places can be far off, such as Singapore with 4.2 million people in 2023 instead of 5.9.
+
+### Making the files again
+
+After every `npm run data:prepare` that changes the territories:
 
 ```sh
 curl -L -o data/raw/population.nc "https://zenodo.org/api/records/23208896/files/population.nc/content"
+curl -L -o /tmp/stadester.zip "https://zenodo.org/api/records/17180328/files/stadester_population_rasters.zip/content"
+unzip -j /tmp/stadester.zip -d data/raw/stadester
 npm run data:population
 ```
 
-`npm run data:heat` makes the heat map from the same file, one picture in `public/data/heat/` for each year that HYDE has, or every
-10 years after 1700. The site loads only the picture closest to the chosen year. It has to be made again only when HYDE or
+To make only one of them, add its name: `npm run data:population -- stadester`, or `hyde`. The same goes for `data:heat`.
+
+`npm run data:heat` makes the heat maps from the same files, one picture in `heat/` for each year that the source has, or every
+10 years after 1700. The site loads only the picture closest to the chosen year. It has to be made again only when a source or
 `LEAST`, `MOST` or `LEVELS` in `src/heat.ts` change, and then the number after `levels=` in `src/main.ts` has to change too.
 
 The pictures are gray. Each pixel is as bright as its level, from 0.003 to 3,000 people per km² in 60 steps, and the site gives the levels
 their colors, so that visitors can change the scale. HYDE has land with fewer people than that too, which stays blank.
 
-It also writes `public/data/people/`, the same people in cells of half a degree, to count those around a place. Each cell is one byte, where every step is
+It also writes `people/`, the same people in cells of half a degree, to count those around a place. Each cell is one byte, where every step is
 about 8% more people. Counts come within a few percent of the full grid, except for very small islands.
 
 `data/world.ts` has the lowest and highest estimates of the world's population that the
 [US Census Bureau](https://www.census.gov/data/tables/time-series/demo/international-programs/historical-est-worldpop.html) collected, up to 1950.
 Before 1000 BCE they are about half of HYDE's or less, so the map shows both.
 
-The file is 660 MB, an unchanged copy of HYDE's that [the authors of pastclim](https://zenodo.org/records/23208896) keep.
+The file of HYDE is 660 MB, an unchanged copy that [the authors of pastclim](https://zenodo.org/records/23208896) keep.
 
 ## Religions
 
