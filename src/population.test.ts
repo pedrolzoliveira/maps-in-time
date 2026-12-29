@@ -7,30 +7,36 @@ import { atlas, groupEmpires, type TerritoryTopology } from './territories.ts'
 const load = (file: string) => JSON.parse(readFileSync(`public/data/${file}`, 'utf8'))
 const borders: TerritoryTopology = load('territories.topo.json')
 const population: Population = load('population.json')
+const stadester: Population = load('stadester/population.json')
 const topology = groupEmpires(borders)
 const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
 const { landsOf } = atlas(topology)
-const count = (name: string, year: number) => countPeople(population, landsOf(name, year).map((i) => territories[i]), year)!
+const count = (name: string, year: number, from = population) => countPeople(from, landsOf(name, year).map((i) => territories[i]), year)!
 
-test('the population file fits the borders', () => {
+test('the population files fit the borders', () => {
   // If this fails, run `npm run data:population` after `npm run data:prepare`.
   const shapes = borders.objects.territories.geometries
-  assert.equal(population.people.length, shapes.length)
-  population.people.forEach(([first, ...counts], i) => {
-    const { from, to } = shapes[i].properties
-    assert.ok(population.years[first] <= from || first === 0)
-    assert.ok(population.years[first + counts.length - 1] >= Math.min(to, population.years.at(-1)!))
-  })
+  for (const { years, people } of [population, stadester]) {
+    assert.equal(people.length, shapes.length)
+    people.forEach(([first, ...counts], i) => {
+      const { from, to } = shapes[i].properties
+      assert.ok(years[first] <= from || first === 0)
+      assert.ok(years[first + counts.length - 1] >= Math.min(to, years.at(-1)!))
+    })
+  }
 })
 
 test('counts are close to published ones', () => {
-  const near = (name: string, year: number, millions: number) => {
-    const { people } = count(name, year)
-    assert.ok(Math.abs(people / 1e6 / millions - 1) < 0.12, `${name}: ${people}`)
+  const near = (name: string, year: number, millions: number, sources = [population, stadester]) => {
+    for (const source of sources) {
+      const { people } = count(name, year, source)
+      assert.ok(Math.abs(people / 1e6 / millions - 1) < 0.12, `${name}: ${people}`)
+    }
   }
   near('Republic of India', 2023, 1438)
   near('Japan', 2023, 124)
-  near('Republic of Singapore', 2023, 5.9)
+  // Small places don't line up as well with the cells of the other one.
+  near('Republic of Singapore', 2023, 5.9, [population])
   near('Qing Dynasty', 1800, 300)
 })
 

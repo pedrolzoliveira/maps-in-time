@@ -4,12 +4,9 @@ import { COLUMNS as WIDE, ROWS as HIGH, toByte } from '../../src/around.ts'
 import { LEVELS, NORTH, SOUTH, strengthOf } from '../../src/heat.ts'
 import { FIRST_YEAR } from '../../src/timeline.ts'
 import { HEIGHT, WIDTH } from './grid.ts'
-import { openHyde } from './hyde.ts'
+import { openSources } from './people.ts'
 import { encodePng } from './png.ts'
 
-const FOLDER = 'public/data/heat'
-/** The same people in larger cells, to count those around a place. */
-const COUNTS = 'public/data/people'
 /** Two cells of the grid for each pixel. */
 const SCALE = 2
 const COLUMNS = WIDTH / SCALE
@@ -58,26 +55,29 @@ function gather(cells: Float32Array): Buffer {
   return deflateSync(Uint8Array.from(sums, toByte), { level: 9 })
 }
 
-const hyde = await openHyde()
-const start = hyde.years.findLastIndex((year) => year <= FIRST_YEAR)
-const last = hyde.years.at(-1)!
-/** The years since 1950 look alike, so one in ten is enough. */
-const steps = hyde.years.map((year, step) => ({ year, step })).filter(({ year }, i) => i >= start && (year <= 1950 || year % 10 === 0 || year === last))
+for await (const { name, folder, years, read } of openSources()) {
+  const pictures = `${folder}heat`
+  /** The same people in larger cells, to count those around a place. */
+  const counts = `${folder}people`
+  const start = years.findLastIndex((year) => year <= FIRST_YEAR)
+  const last = years.at(-1)!
+  /** The years since 1950 look alike, so one in ten is enough. */
+  const steps = years.map((year, step) => ({ year, step })).filter(({ year }, i) => i >= start && (year <= 1950 || year % 10 === 0 || year === last))
 
-for (const [folder, type] of [[FOLDER, '.png'], [COUNTS, '.bin']]) {
-  await mkdir(folder, { recursive: true })
-  for (const file of await readdir(folder)) if (file.endsWith(type)) await rm(`${folder}/${file}`)
+  for (const [own, type] of [[pictures, '.png'], [counts, '.bin']]) {
+    await mkdir(own, { recursive: true })
+    for (const file of await readdir(own)) if (file.endsWith(type)) await rm(`${own}/${file}`)
+  }
+  let [size, countSize] = [0, 0]
+  for (const { year, step } of steps) {
+    const cells = await read(step)
+    const count = gather(cells)
+    countSize += count.length
+    await writeFile(`${counts}/${year}.bin`, count)
+    const picture = draw(cells)
+    size += picture.length
+    await writeFile(`${pictures}/${year}.png`, picture)
+  }
+  await writeFile(`${folder}heat.json`, JSON.stringify(steps.map(({ year }) => year)))
+  console.log(`${name}: ${steps.length} pictures of ${COLUMNS} by ${ROWS} pixels, ${(size / 1e6).toFixed(1)} MB, and ${(countSize / 1e6).toFixed(1)} MB of counts`)
 }
-let [size, countSize] = [0, 0]
-for (const { year, step } of steps) {
-  const cells = hyde.read(step)
-  const counts = gather(cells)
-  countSize += counts.length
-  await writeFile(`${COUNTS}/${year}.bin`, counts)
-  const picture = draw(cells)
-  size += picture.length
-  await writeFile(`${FOLDER}/${year}.png`, picture)
-}
-hyde.close()
-await writeFile('public/data/heat.json', JSON.stringify(steps.map(({ year }) => year)))
-console.log(`${steps.length} pictures of ${COLUMNS} by ${ROWS} pixels, ${(size / 1e6).toFixed(1)} MB, and ${(countSize / 1e6).toFixed(1)} MB of counts`)

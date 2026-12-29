@@ -19,6 +19,7 @@ import { createLineages, type Lineage } from './lineage.ts'
 import { createColoring, isColoring } from './coloring.ts'
 import { countAround, REACHES, unpack } from './around.ts'
 import { createGifDialog } from './gifdialog.ts'
+import { ESTIMATES, type Estimates, parseSource, type SourceId } from './estimates.ts'
 import { closestYear, formatScale, parseScale, type Scale, USUAL_SCALE } from './heat.ts'
 import { colorHeat, type HeatPicture, loadHeat } from './heatpicture.ts'
 import { type Coloring, createMap } from './map.ts'
@@ -64,19 +65,33 @@ async function load<T>(file: string): Promise<T> {
   return response.json()
 }
 
+const estimates = new Map<SourceId, Promise<Estimates>>()
+/** Loads the numbers of a source of population estimates, once. */
+function loadEstimates(id: SourceId) {
+  const known = estimates.get(id)
+  if (known) return known
+  const source = ESTIMATES[id]
+  const loading = Promise.all([load<Population>(`${source.folder}population.json`), load<number[]>(`${source.folder}heat.json`)]).then(
+    ([population, heatYears]) => ({ ...source, id, population, heatYears }),
+  )
+  estimates.set(id, loading)
+  // Choosing it again tries again.
+  loading.catch(() => estimates.delete(id))
+  return loading
+}
+
 async function start() {
   // The map takes clicks as soon as it is there, which can be before the borders have loaded.
   let ready = false
   const borders = load<TerritoryTopology>('territories.topo.json')
-  const [disputes, claims, outlines, successions, wars, population, religions, heatYears] = await Promise.all([
+  const [disputes, claims, outlines, successions, wars, firstSource, religions] = await Promise.all([
     load<Disputes>('disputes.geo.json'),
     load<ClaimTopology>('claims.topo.json').then(decodeClaims),
     load<OccupiedTopology>('occupied.topo.json').then(decodeOccupied),
     load<SuccessionData>('succession.json'),
     load<War[]>('wars.json'),
-    load<Population>('population.json'),
+    loadEstimates(parseSource(new URLSearchParams(location.search).get('estimates'))),
     load<Religions>('religions.json'),
-    load<number[]>('heat.json'),
   ])
   const [data, map] = await Promise.all([
     borders,
@@ -84,6 +99,8 @@ async function start() {
   ])
   const occupied = groupOccupied(outlines, data.objects.territories.geometries.map(({ properties }) => properties))
   map.occupy(occupied)
+  /** The population estimates that are shown. */
+  let source = firstSource
   const topology = groupEmpires(data)
   const { at, historyAt, historyOf, locate, geometryOf, merged, boxAround, landsOf, partsOf, boxOf: boxOfShape } = atlas(topology)
   const territories = topology.objects.territories.geometries.map(({ properties }) => properties)
@@ -173,32 +190,35 @@ async function start() {
     map.outline()
     tree.close()
   }
-  const saveAddress = () =>
-    history.replaceState(
-      null,
-      '',
-      `${location.pathname}${coloring === 'borders' ? '' : `?show=${coloring}`}${
-        coloring === 'population' && !isUsual(scale) ? `&scale=${formatScale(scale)}` : ''
-      }#${encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))}`,
-    )
+  function saveAddress() {
+    const options = [
+      ...(coloring === 'borders' ? [] : [`show=${coloring}`]),
+      ...(source.id === 'hyde' ? [] : [`estimates=${source.id}`]),
+      ...(coloring === 'population' && !isUsual(scale) ? [`scale=${formatScale(scale)}`] : []),
+    ]
+    const place = encodeURI(formatAddress({ year: shownYear, ...selected, war: war?.war.title }))
+    history.replaceState(null, '', `${location.pathname}${options.length ? `?${options.join('&')}` : ''}#${place}`)
+  }
   const panel = createPanel(element('panel'), (year) => (stop(), show(year)), (name) => selectState(name, selected.place), () => dismiss(), (next) => {
     reach = next
     updateAround()
   })
 
   let reach = REACHES[2]
-  const cells = new Map<number, Promise<Uint8Array>>()
+  const cells = new Map<string, Promise<Uint8Array>>()
+  const cellsOf = (year: number) => `${import.meta.env.BASE_URL}data/${source.folder}people/${year}.bin`
   /** Loads where people lived in one of the years of the heat map. */
   function loadCells(year: number) {
-    const known = cells.get(year)
+    const url = cellsOf(year)
+    const known = cells.get(url)
     if (known) return known
-    const loading = fetch(`${import.meta.env.BASE_URL}data/people/${year}.bin`).then(async (response) => {
+    const loading = fetch(url).then(async (response) => {
       if (!response.ok) throw new Error(`The people of ${year} failed to load: ${response.status}`)
       return unpack(await response.arrayBuffer())
     })
-    cells.set(year, loading)
+    cells.set(url, loading)
     // Selecting a place again tries again.
-    loading.catch(() => cells.delete(year))
+    loading.catch(() => cells.delete(url))
     return loading
   }
 
@@ -211,18 +231,19 @@ async function start() {
       map.circle()
       return panel.around()
     }
-    const [year, distance] = [shownYear, reach]
+    const [year, distance, from] = [shownYear, reach, source]
+    const { heatYears } = from
     map.circle(place, distance)
     // The number stays until the next one is there, so that it doesn't flicker while the map plays.
-    if (!cells.has(closestYear(heatYears, year))) panel.around({ reach: distance })
+    if (!cells.has(cellsOf(closestYear(heatYears, year)))) panel.around({ reach: distance, source: from })
     const after = Math.max(0, heatYears.findIndex((known) => known >= year))
     const around = heatYears.at(-1)! <= year ? [heatYears.at(-1)!] : heatYears[after] === year ? [year] : heatYears.slice(after - 1, after + 1)
     try {
       const counts = (await Promise.all(around.map(loadCells))).map((people) => countAround(people, place, distance))
-      if (count === latestCount) panel.around({ reach: distance, people: between(around, counts, 0, year) })
+      if (count === latestCount) panel.around({ reach: distance, source: from, people: between(around, counts, 0, year) })
     } catch (error) {
       console.error(error)
-      if (count === latestCount) panel.around({ reach: distance, failed: true })
+      if (count === latestCount) panel.around({ reach: distance, source: from, failed: true })
     }
   }
 
@@ -237,7 +258,7 @@ async function start() {
     const lands = name ? landsOf(name, shownYear).map((index) => territories[index]) : []
     // In some years the data only has the parts of an empire, so its other years say which article it is.
     const own = [...lands, ...(lands.length ? territories : [])].find((territory) => territory.name === name && (territory.wiki || territory.wikidata))
-    return { count: countPeople(population, lands, shownYear), beliefs: religionsIn(religions, own, shownYear) }
+    return { source, count: countPeople(source.population, lands, shownYear), beliefs: religionsIn(religions, own, shownYear) }
   }
 
   let coloring: Coloring = 'borders'
@@ -258,7 +279,28 @@ async function start() {
       drawHeat()
     },
     () => saveAddress(),
+    chooseSource,
   )
+  switcher.source(source.id)
+
+  let wanted: SourceId | undefined
+  /** Changes where the population estimates come from. The others stay until these are there. */
+  async function chooseSource(id: SourceId) {
+    wanted = id
+    try {
+      const next = await loadEstimates(id)
+      if (wanted !== id) return
+      source = next
+    } catch (error) {
+      console.error(error)
+      if (wanted === id) switcher.failed(id)
+      return
+    }
+    switcher.source(id)
+    updateColors()
+    updatePanel()
+    saveAddress()
+  }
 
   function colorBy(next: Coloring) {
     coloring = next
@@ -266,7 +308,7 @@ async function start() {
     map.colorBy(next, (index) => {
       if (next === 'borders') return
       if (next === 'population') {
-        const count = countPeople(population, [territories[index]], shownYear)
+        const count = countPeople(source.population, [territories[index]], shownYear)
         return count && `${formatPeople(count.people)} people`
       }
       return religionsIn(religions, territories[index], shownYear)?.items.map(describeReligion).join(', ') ?? 'no data on religions'
@@ -278,19 +320,19 @@ async function start() {
   }
 
   // The number changes with the pictures, so that a browser doesn't use those that it kept from before.
-  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/heat/${year}.png?levels=1`
-  const heatPictures = new Map<number, Promise<HeatPicture>>()
-  /** Loads where people lived in a year, and keeps the last few. */
-  function heatOf(year: number) {
-    const loading = heatPictures.get(year) ?? loadHeat(pictureOf(year))
-    heatPictures.delete(year)
-    heatPictures.set(year, loading)
+  const pictureOf = (year: number) => `${import.meta.env.BASE_URL}data/${source.folder}heat/${year}.png?levels=1`
+  const heatPictures = new Map<string, Promise<HeatPicture>>()
+  /** Loads a picture of where people lived in a year, and keeps the last few. */
+  function heatOf(url: string) {
+    const loading = heatPictures.get(url) ?? loadHeat(url)
+    heatPictures.delete(url)
+    heatPictures.set(url, loading)
     if (heatPictures.size > MOST_PICTURES) heatPictures.delete(heatPictures.keys().next().value!)
-    loading.catch(() => heatPictures.delete(year))
+    loading.catch(() => heatPictures.delete(url))
     return loading
   }
 
-  let shownHeat: { year: number; picture?: HeatPicture } | undefined
+  let shownHeat: { url?: string; picture?: HeatPicture } | undefined
   let drawing: number | undefined
   /** Colors the population on the map, at most once for each time that the screen changes. */
   function drawHeat() {
@@ -300,27 +342,28 @@ async function start() {
     })
   }
 
-  async function showHeat(year: number) {
-    if (shownHeat?.year === year) return
+  async function showHeat(url: string) {
+    if (shownHeat?.url === url) return
     // The last picture stays until this one is there.
-    const next = (shownHeat = { year, picture: shownHeat?.picture })
+    const next = (shownHeat = { url, picture: shownHeat?.picture })
     try {
-      next.picture = await heatOf(year)
+      next.picture = await heatOf(url)
       if (shownHeat === next) drawHeat()
     } catch (error) {
       console.error(error)
       // Coming back to the year tries again.
-      if (shownHeat === next) shownHeat = { year: NaN, picture: next.picture }
+      if (shownHeat === next) shownHeat = { picture: next.picture }
     }
   }
   /** Redraws the colors that change with the year, besides those of the borders. */
   function updateColors() {
     if (coloring === 'population') {
+      const { population, heatYears } = source
       const year = closestYear(heatYears, shownYear)
-      showHeat(year)
+      showHeat(pictureOf(year))
       // The next picture is ready by the time that playing gets there.
       const following = heatYears[heatYears.indexOf(year) + 1]
-      if (following) heatOf(following).catch(() => {})
+      if (following) heatOf(pictureOf(following)).catch(() => {})
       // The estimates end before today, so the last one keeps its own year.
       const counted = Math.min(shownYear, population.years.at(-1)!)
       switcher.population(counted, countWorld(population, counted), year)
@@ -598,10 +641,12 @@ async function start() {
   const gif = createGifDialog(
     element<HTMLDialogElement>('gif-dialog'),
     {
-      ground: map.ground, territories, boxOf: boxOfShape, at, occupied, disputes, heatYears,
-      heatUrl: pictureOf,
+      ground: map.ground, territories, boxOf: boxOfShape, at, occupied, disputes, heatUrl: pictureOf,
+      get source() {
+        return source
+      },
       beliefsOf: (index, year) => groupsOf(religionsIn(religions, territories[index], year)),
-      peopleIn: (year) => countWorld(population, year),
+      peopleIn: (year) => countWorld(source.population, year),
     },
     map.view,
   )

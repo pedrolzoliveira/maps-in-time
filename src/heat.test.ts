@@ -3,9 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { inflateSync } from 'node:zlib'
 import { encodePng } from '../scripts/data/png.ts'
+import { ESTIMATES } from './estimates.ts'
 import { closestYear, colorsOf, densityOf, formatScale, LEAST, LEVELS, MOST, parseScale, strengthOf, ticksOf, USUAL_SCALE } from './heat.ts'
 
-const years: number[] = JSON.parse(readFileSync('public/data/heat.json', 'utf8'))
+const yearsOf = (folder: string): number[] => JSON.parse(readFileSync(`public/data/${folder}heat.json`, 'utf8'))
+const years = yearsOf('')
 
 test('strength grows by the same amount each time the density is multiplied', () => {
   assert.equal(strengthOf(LEAST), 0)
@@ -50,19 +52,21 @@ test('a year without a picture uses the closest one', () => {
   assert.equal(closestYear(years, 2026), Math.max(...years))
 })
 
-test('every year has a picture and every picture a year', () => {
-  const pictures = readdirSync('public/data/heat').map((file) => Number(file.replace('.png', '')))
-  assert.deepEqual(pictures.sort((a, b) => a - b), [...years].sort((a, b) => a - b))
-})
+for (const { name, folder } of Object.values(ESTIMATES)) {
+  test(`every year of ${name} has a picture and every picture a year`, () => {
+    const pictures = readdirSync(`public/data/${folder}heat`).map((file) => Number(file.replace('.png', '')))
+    assert.deepEqual(pictures.sort((a, b) => a - b), yearsOf(folder).sort((a, b) => a - b))
+  })
 
-test('the pictures are as bright as their levels', () => {
-  const grays = Array.from({ length: LEVELS + 1 }, (_, level) => [level, level, level]).flat()
-  for (const year of years) {
-    const png = readFileSync(`public/data/heat/${year}.png`)
-    const at = png.indexOf('PLTE') + 4
-    assert.deepEqual([...png.subarray(at, at + png.readUInt32BE(at - 8))], grays, `${year}`)
-  }
-})
+  test(`the pictures of ${name} are as bright as their levels`, () => {
+    const grays = Array.from({ length: LEVELS + 1 }, (_, level) => [level, level, level]).flat()
+    for (const year of yearsOf(folder)) {
+      const png = readFileSync(`public/data/${folder}heat/${year}.png`)
+      const at = png.indexOf('PLTE') + 4
+      assert.deepEqual([...png.subarray(at, at + png.readUInt32BE(at - 8))], grays, `${year}`)
+    }
+  })
+}
 
 test('writes a picture with a palette', () => {
   const png = encodePng(Uint8Array.of(0, 1, 2, 1), 2, [[0, 0, 0], [1, 2, 3], [4, 5, 6]])

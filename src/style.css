@@ -195,6 +195,8 @@ body {
 #coloring li { display: flex; align-items: center; gap: 0.5rem; padding: 0.1rem 0; }
 #coloring .swatch { width: 1.25rem; height: 0.9rem; }
 #coloring strong { display: block; margin-top: 0.4rem; }
+#coloring .sources [role='group'] { margin-top: 0.3rem; padding: 0; gap: 0.25rem; }
+#coloring .sources button { flex: 1; padding: 0 0.4rem; border: 1px solid var(--line); }
 #coloring p { margin: 0.4rem 0 0; font-size: 0.875rem; color: #5d5f5c; }
 #coloring a { color: inherit; }
 #coloring .world { display: inline-flex; flex-direction: column; vertical-align: top; }

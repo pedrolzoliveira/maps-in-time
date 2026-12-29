@@ -48,7 +48,7 @@ export function createGifDialog(dialog: HTMLDialogElement, world: World, viewOf:
     return { coloring, box: data.get('area') === 'here' ? here : WHOLE_WORLD, from: first, to: Math.min(end, last) }
   }
   /** The population estimates end earlier than the borders. */
-  const lastOf = (coloring: string) => (coloring === 'population' ? world.heatYears.at(-1)! : LAST_YEAR)
+  const lastOf = (coloring: string) => (coloring === 'population' ? world.source.heatYears.at(-1)! : LAST_YEAR)
 
   /** Goes back from a finished or canceled GIF to the options. */
   function reset() {

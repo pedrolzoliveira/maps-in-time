@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { deflateSync } from 'node:zlib'
 import { circleAround, COLUMNS, countAround, fromByte, ROWS, toByte, unpack } from './around.ts'
+import { ESTIMATES } from './estimates.ts'
 
 const near = (value: number, expected: number, part: number) => assert.ok(Math.abs(value / expected - 1) < part, `${value}, not ${expected}`)
 
@@ -30,14 +31,18 @@ test('every point of the circle is as far from the place', () => {
   assert.ok(ring.some(([lng]) => lng > 180))
 })
 
-test('the counts of each year add up to the world', async () => {
-  const years: number[] = JSON.parse(readFileSync('public/data/heat.json', 'utf8'))
-  assert.equal(readdirSync('public/data/people').length, years.length)
-  const population = JSON.parse(readFileSync('public/data/population.json', 'utf8'))
-  for (const year of [-3000, 1800, 2023]) {
-    const cells = await unpack(readFileSync(`public/data/people/${year}.bin`))
-    assert.equal(cells.length, COLUMNS * ROWS)
-    near(cells.reduce((sum, byte) => sum + fromByte(byte), 0), population.world[population.years.indexOf(year)], 0.01)
-  }
+for (const { name, folder } of Object.values(ESTIMATES))
+  test(`the counts of each year of ${name} add up to the world`, async () => {
+    const years: number[] = JSON.parse(readFileSync(`public/data/${folder}heat.json`, 'utf8'))
+    assert.equal(readdirSync(`public/data/${folder}people`).length, years.length)
+    const population = JSON.parse(readFileSync(`public/data/${folder}population.json`, 'utf8'))
+    for (const year of [-3000, 1800, years.at(-1)!]) {
+      const cells = await unpack(readFileSync(`public/data/${folder}people/${year}.bin`))
+      assert.equal(cells.length, COLUMNS * ROWS)
+      near(cells.reduce((sum, byte) => sum + fromByte(byte), 0), population.world[population.years.indexOf(year)], 0.01)
+    }
+  })
+
+test('unpacks what was packed', async () => {
   assert.deepEqual(await unpack(deflateSync(Uint8Array.of(1, 2))), Uint8Array.of(1, 2))
 })
